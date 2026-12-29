@@ -174,6 +174,9 @@ function shape(s) {
 const codeRadius = (r) => rule(under(`${SITE.code} .container, ${SITE.code} mat-expansion-panel, ${SITE.code} mat-expansion-panel-header`), { 'border-radius': `${r}px` });
 const gap = (n) => rule(`${ROOT} ${SITE.chat}`, { '--ms-chat-exchange-gap': `${n}px`, '--ms-chat-reply-gap': `${n}px`, '--ms-chat-block-gap': `${n}px` });
 
+/** A physical side as a flex keyword, which depends on the interface direction. */
+const flexSide = (s, side) => ((side === 'right') === (s.siteDir === 'rtl') ? 'flex-start' : 'flex-end');
+
 function messages(s) {
   const T = `${ROOT} ${SITE.turn}`, B = SITE.turnBox;
   let c = '';
@@ -183,7 +186,7 @@ function messages(s) {
   const boxed = ['bubbles', 'cards'].includes(s.msgStyle), k = DENSITY[s.density]?.[2];
   if (s.msgGap != null || boxed || k) c += gap(s.msgGap ?? Math.round((boxed ? 16 : 10) * (k ?? 1)));
   if (s.msgStyle === 'bubbles') {
-    c += rule(T, { '--ms-chat-user-bubble-align': 'flex-end', '--ms-chat-user-bubble-width': 'fit-content', '--ms-chat-user-bubble-max-width': '85%', '--ms-chat-user-text-min-width': '0px', '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-radius': `${r ?? 18}px`, '--ms-chat-user-bubble-padding': `${pad ?? 10}px ${(pad ?? 10) + 6}px` });
+    c += rule(T, { '--ms-chat-user-bubble-align': flexSide(s, 'right'), '--ms-chat-user-bubble-width': 'fit-content', '--ms-chat-user-bubble-max-width': '85%', '--ms-chat-user-text-min-width': '0px', '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-radius': `${r ?? 18}px`, '--ms-chat-user-bubble-padding': `${pad ?? 10}px ${(pad ?? 10) + 6}px` });
     c += rule(`${T} ${B}.model:not(.agent-environment) ${SITE.turnContent}`, { 'border-radius': `${r ?? 18}px`, padding: `${pad ?? 14}px ${(pad ?? 14) + 4}px`, 'box-sizing': 'border-box' });
   } else if (s.msgStyle === 'cards') {
     c += rule(`${T} ${B}:not(.agent-environment)`, { 'border-radius': `${r ?? 14}px`, padding: `${pad ?? 16}px ${(pad ?? 16) + 4}px` });
@@ -197,7 +200,16 @@ function messages(s) {
   }
   if (s.userAlign !== 'site') {
     const full = s.userAlign === 'full';
-    c += rule(T, { '--ms-chat-user-bubble-align': full ? 'stretch' : `flex-${s.userAlign}`, '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-width': full ? '100%' : 'fit-content', '--ms-chat-user-bubble-max-width': full ? '100%' : '85%', '--ms-chat-user-text-min-width': '0px' });
+    c += rule(T, { '--ms-chat-user-bubble-align': full ? 'stretch' : flexSide(s, s.userAlign), '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-width': full ? '100%' : 'fit-content', '--ms-chat-user-bubble-max-width': full ? '100%' : '85%', '--ms-chat-user-text-min-width': '0px' });
+  } else if (s.siteDir === 'rtl' && s.msgStyle === 'site') {
+    // The site aligns my messages with flex-end, which becomes the left edge once the interface runs right to left.
+    c += rule(T, { '--ms-chat-user-bubble-align': 'flex-start', '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-max-width': '85%' });
+  }
+  // The live and Build conversations have markup of their own, with the same trap.
+  if (s.userAlign !== 'site' || s.siteDir === 'rtl') {
+    const full = s.userAlign === 'full', right = s.userAlign !== 'left', side = full ? 'stretch' : flexSide(s, right ? 'right' : 'left');
+    c += rule(`${ROOT} ms-bidi-turn .turn.user`, { 'justify-content': full ? 'stretch' : side }) + rule(`${ROOT} ms-bidi-turn .turn.user .content`, { 'align-items': side, ...(full ? { 'max-width': '100%', width: '100%' } : {}) });
+    c += rule(`${ROOT} ms-console-turn .bubble.user`, { 'align-self': side, 'margin-left': right && !full ? 'auto' : '0', 'margin-right': right || full ? '0' : 'auto', ...(full ? { 'max-width': '100%', width: '100%' } : {}) });
   }
   return c;
 }
@@ -238,12 +250,11 @@ function layout(s) {
   const run = order(s.runSide, rtl ? 'left' : 'right', -1);
   if (nav != null) wide += rule(`${ROOT} ${SITE.nav}`, { order: nav });
   if (run != null) wide += rule(`${ROOT} ${SITE.runPanel}`, { order: run });
-  const navRight = s.navSide === 'right' || (s.navSide === 'site' && rtl);
-  const runLeft = s.runSide === 'left' || (s.runSide === 'site' && rtl);
-  if (navRight) wide += rule(`${ROOT} ${SITE.nav} ${SITE.navContent}`, { 'border-right': 'none', 'border-left': '1px solid var(--color-v3-outline-var)' })
-    + rule(`${ROOT} ${SITE.nav} ${SITE.navToggle}`, { left: 'auto', right: '20px' })
-    + rule(`${ROOT} ${SITE.layout}:has(${SITE.navContent}.collapsed) ${SITE.header}`, { 'padding-left': '20px' });
-  if (runLeft) wide += rule(`${ROOT} ${SITE.runSettings}`, { 'border-left': 'none', 'border-right': '1px solid var(--color-v3-outline-var)' });
+  // The site draws each border and button for the natural side (mirror.js has already turned them round for RTL).
+  const line = '1px solid var(--color-v3-outline-var)';
+  const edge = (right) => ({ 'border-right': right ? 'none' : line, 'border-left': right ? line : 'none' });
+  if (nav != null) { const right = s.navSide === 'right'; wide += rule(`${ROOT} ${SITE.nav} ${SITE.navContent}`, edge(right)) + rule(`${ROOT} ${SITE.nav} ${SITE.navToggle}`, right ? { left: 'auto', right: '20px' } : { left: '20px', right: 'auto' }) + rule(`${ROOT} ${SITE.layout}:has(${SITE.navContent}.collapsed) ${SITE.header}`, { 'padding-left': '20px', 'padding-right': '20px' }); }
+  if (run != null) wide += rule(`${ROOT} ${SITE.runSettings}`, edge(s.runSide === 'right'));
   if (s.navWidth) wide += rule(`${ROOT} ${SITE.nav} ${SITE.navContent}.expanded`, { width: `${s.navWidth}px` });
   if (s.runWidth) wide += rule(`${ROOT} ${SITE.runPanel}:not(:has(.is-model-selection)) .content-container`, { width: `${s.runWidth}px` })
     + rule(`${ROOT} ${SITE.runSettings}:not(.is-model-selection)`, { width: '100%' }) + rule(`${ROOT} ${SITE.runSettings}:not(.is-model-selection) .settings-items-wrapper`, { width: '100%' });
@@ -268,17 +279,14 @@ function direction(s) {
   if (s.inputDir !== 'site') c += rule(`${ROOT} textarea[data-ss-dir="rtl"]`, { direction: 'rtl', 'text-align': 'right' }) + rule(`${ROOT} textarea[data-ss-dir="ltr"]`, { direction: 'ltr', 'text-align': 'left' });
   if (s.siteDir === 'rtl') {
     // `direction` instead of the dir attribute: Angular reads dir at startup and would invert its sliders.
+    // Physical positions, margins and borders are turned round in mirror.js.
     c += rule(under(`${SITE.layout}, .cdk-overlay-pane > *`), { direction: 'rtl' });
-    // "1,204 tokens" is an English phrase; keep its word order inside the mirrored layout.
-    c += rule(under('.token-container, .token-count-value, .v3-token-count-value, .turn-footer-token-pill, .model-run-time-pill'), { direction: 'ltr', 'unicode-bidi': 'isolate' });
-    c += rule(under('mat-slider, .mat-mdc-slider, ms-slider input[type="range"], .mat-mdc-slide-toggle button, .mdc-switch, input[type="number"], .monaco-editor'), { direction: 'ltr' });
-    c += rule(under('.nav-item-main-text, .mat-mdc-menu-item, .mdc-list-item__primary-text, .settings-item, .flyout-section-label'), { 'text-align': 'start' });
-    c += rule(`${ROOT} ${SITE.nav} .navbar-toggle-button`, { 'margin-left': '0', 'margin-inline-start': 'auto' });
-    c += rule(`${ROOT} :is(${SITE.nav},.cdk-overlay-pane) .mat-mdc-menu-item .mat-icon-no-color`, { 'margin-right': '0', 'margin-inline-end': '12px' });
-    c += rule(`${ROOT} ${SITE.turn} .actions-container .actions`, { right: 'auto', left: '0' });
-    c += `@media (max-width:960px){${rule(`${ROOT} ${SITE.nav} ${SITE.navContent}`, { left: 'auto', right: '0' })}${rule(`${ROOT} ${SITE.nav} ${SITE.navContent}.collapsed`, { transform: 'translate(100%)' })}${rule(`${ROOT} ${SITE.runPanel}`, { right: 'auto', left: '0' })}}\n`;
-    // Icons that point somewhere must point the other way.
-    c += rule(under('[data-ss-flip]'), { transform: 'scaleX(-1)' });
+    c += rule(under('ms-code-block'), { direction: 'rtl' });
+    // "1,204 tokens" keeps its word order in either language.
+    c += rule(under('.token-container, .token-count-value, .v3-token-count-value, .turn-footer-token-pill, .model-run-time-pill'), { 'unicode-bidi': 'plaintext' });
+    c += rule(under('mat-slider, .mat-mdc-slider, ms-slider input[type="range"], .mat-mdc-slide-toggle button, .mdc-switch, input[type="number"], input[type="url"], input[type="email"], .monaco-editor, audio, video'), { direction: 'ltr' });
+    // Icons that point somewhere must point the other way. `scale` leaves the site's own rotations in place.
+    c += rule(under('[data-ss-flip]'), { scale: '-1 1' });
   }
   return c;
 }

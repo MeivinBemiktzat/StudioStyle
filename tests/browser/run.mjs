@@ -92,14 +92,60 @@ function common(edition) {
     assert.equal(await u.text('ms-nav-items-v2 li:nth-child(1) .nav-item-main-text'), 'בית');
     assert.equal(await page.locator('textarea').getAttribute('placeholder'), 'אפשר להתחיל לכתוב כדי לראות מה המודלים יודעים לעשות');
     assert.equal(await u.css('textarea', 'direction'), 'rtl');
-    assert.notEqual(await u.css('.navbar-toggle-button .ms-button-icon-symbol', 'transform'), 'none', 'panel arrow is mirrored');
-    assert.equal(await u.css('ms-nav-items-v2 li:nth-child(1) .ms-button-icon-symbol', 'transform'), 'none', 'home icon is not');
+    assert.equal(await u.css('.navbar-toggle-button .ms-button-icon-symbol', 'scale'), '-1 1', 'panel arrow is mirrored');
+    assert.equal(await u.css('ms-nav-items-v2 li:nth-child(1) .ms-button-icon-symbol', 'scale'), 'none', 'home icon is not');
     await page.evaluate(() => { document.getElementById('menu').style.display = 'block'; });
     assert.equal(await u.css('.mat-mdc-menu-panel', 'direction'), 'rtl');
     assert.equal(await u.text('.mat-mdc-menu-item-text'), 'מחיקה');
-    const tk = await page.locator('.token-container').evaluate((e) => { const at = (i) => { const r = document.createRange(); r.setStart(e.firstChild, i); r.setEnd(e.firstChild, i + 1); return r.getBoundingClientRect().left; }; return at(0) < at(6); });
-    assert.ok(tk, '"1,204 tokens" keeps its order');
+    const tk = await page.locator('.token-container').evaluate((e) => { const at = (i) => { const r = document.createRange(); r.setStart(e.firstChild, i); r.setEnd(e.firstChild, i + 1); return r.getBoundingClientRect().left; }; return at(0) > at(6); });
+    assert.ok(tk, 'the number comes before the Hebrew word');
     assert.equal(await u.text('#u2'), 'Please say hello in Hebrew.', 'conversation content is never translated');
+  });
+
+  test('my messages sit on the right in every conversation, whatever the style', { s: HE }, async (u, page) => {
+    const side = (sel) => page.locator(sel).first().evaluate((e) => { const b = e.getBoundingClientRect(), p = e.closest('.turn-content, .turn-container, .turn, ms-console-turn').getBoundingClientRect(); return { left: Math.round(b.left - p.left), right: Math.round(p.right - b.right) }; });
+    const bubble = 'ms-chat-turn.user-turn ms-prompt-chunk';
+    let b = await side(bubble); assert.ok(b.right <= 24 && b.left > 100, `default: ${JSON.stringify(b)}`);
+    await page.evaluate(() => { document.getElementById('lab').style.display = 'flex'; }); await page.waitForTimeout(150);
+    for (const id of ['#buildUser', '#liveUser']) { b = await side(id); assert.ok(b.right <= 24 && b.left > 100, `${id}: ${JSON.stringify(b)}`); }
+    await page.evaluate(() => { document.getElementById('lab').style.display = 'none'; });
+    await u.open('messages');
+    for (const [k, right] of [['msgStyle-bubbles', true], ['userAlign-left', false], ['userAlign-right', true], ['msgStyle-site', true]]) { await u.k(k).click(); await page.waitForTimeout(120); b = await side(bubble); assert.ok(right ? b.right <= 24 && b.left > 100 : b.left <= 24 && b.right > 100, `${k}: ${JSON.stringify(b)}`); }
+    // …and in the English layout the same words mean the same sides.
+    await u.k('cat-hebrew').click(); await u.k('siteDir-site').click(); await page.waitForTimeout(200);
+    b = await side(bubble); assert.ok(b.right <= 24 && b.left > 100, `English layout: ${JSON.stringify(b)}`);
+  });
+
+  test('the site’s own left/right rules are mirrored for RTL and restored exactly', { s: HE }, async (u, page) => {
+    await page.evaluate(() => { document.getElementById('lab').style.display = 'flex'; });
+    const read = () => page.evaluate(() => { const a = getComputedStyle(document.getElementById('physA')), b = getComputedStyle(document.getElementById('physB')), x = document.getElementById('physA').getBoundingClientRect(), p = document.getElementById('phys').getBoundingClientRect();
+      return [Math.round(x.left - p.left), Math.round(p.right - x.right), a.marginLeft, a.marginRight, a.borderLeftWidth, a.borderRightWidth, a.paddingLeft, a.paddingRight, a.borderTopLeftRadius, a.borderTopRightRadius, b.textAlign, b.marginLeft, b.marginRight, b.transform]; });
+    const rtl = await read();
+    assert.deepEqual(rtl.slice(1), [12, '7px', '0px', '0px', '3px', '1px', '9px', '0px', '4px', 'right', '0px', '40px', 'matrix(1, 0, 0, 1, -10, 0)']);
+    assert.equal(await page.locator('style[data-ss-mirror]').count(), 1, 'the cross-origin sheet has a mirrored copy');
+    // A part that arrives later, with its own stylesheet, is mirrored before it is seen.
+    const late = await page.evaluate(async () => { const s = document.createElement('style'); s.textContent = '.late{position:absolute;left:5px}'; document.head.append(s); const e = document.createElement('i'); e.className = 'late'; document.getElementById('phys').append(e); await new Promise(requestAnimationFrame); const c = getComputedStyle(e); return c.right; });
+    assert.equal(late, '5px');
+    await page.evaluate(() => { document.getElementById('lab').style.zIndex = 0; }); await u.open('hebrew'); await u.k('siteDir-site').click(); await page.waitForTimeout(200);
+    const ltr = await read();
+    assert.equal(ltr[0], 12); assert.deepEqual(ltr.slice(2), ['0px', '7px', '3px', '0px', '9px', '1px', '4px', '0px', 'left', '40px', '0px', 'matrix(1, 0, 0, 1, 10, 0)']);
+    assert.equal(await page.locator('style[data-ss-mirror]').count(), 0);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('link')].some((l) => l.disabled)), false);
+  });
+
+  test('translation reaches tooltips, screen-reader labels, dates and split sentences, and leaves names alone', { s: HE }, async (u, page) => {
+    await page.evaluate(() => { document.getElementById('lab').style.display = 'flex'; });
+    const at = (id, a) => page.locator(id).getAttribute(a);
+    assert.equal(await at('#tip', 'aria-label'), 'העתקה ללוח'); assert.equal(await at('#tip', 'title'), 'מחיקה'); assert.equal(await at('#pic', 'alt'), 'תצוגה מקדימה');
+    assert.equal(await u.text('#when'), 'עודכן ב-3 בדצמבר 2026'); assert.equal(await u.text('#ago'), 'לפני יומיים'); assert.equal(await u.text('#more'), 'אסימון אחד');
+    assert.equal(await u.text('#mine'), 'Settings', 'the user’s own title'); assert.equal(await u.text('#untitled'), 'הנחיה ללא שם');
+    // The app updates a label later.
+    await page.evaluate(() => { document.getElementById('tip').setAttribute('aria-label', 'Close'); document.getElementById('ago').firstChild.data = '3 days ago'; }); await page.waitForTimeout(200);
+    assert.equal(await at('#tip', 'aria-label'), 'סגירה'); assert.equal(await u.text('#ago'), 'לפני 3 ימים');
+    const left = await page.evaluate(() => { const out = []; const w = document.createTreeWalker(document.querySelector('ms-app'), 4); for (let n; (n = w.nextNode());) { const e = n.parentElement; if (/[A-Za-z]{3}/.test(n.data) && !/[א-ת]/.test(n.data) && !e.closest('ms-cmark-node,pre,.material-symbols-outlined,style') && e.checkVisibility()) out.push(n.data.trim()); } return out; });
+    assert.deepEqual(left.filter((x) => !/^(Google AI Studio|Python)$/.test(x)), [], 'English left in the interface');
+    await u.open('hebrew'); await page.evaluate(() => { document.getElementById('lab').style.zIndex = 0; }); await u.k('siteLang-site').click(); await page.waitForTimeout(200);
+    assert.equal(await at('#tip', 'aria-label'), 'Close'); assert.equal(await at('#pic', 'alt'), 'Preview'); assert.equal(await u.text('#when'), 'Updated Dec 3, 2026');
   });
 
   test('typing: the box follows the language as you type', { s: { siteDir: 'site' } }, async (u, page) => {

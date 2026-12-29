@@ -15,7 +15,7 @@ export function preview(panel) {
   const bw = px(s.borderWidth ?? 1), pad = s.msgPad ?? 10, r = s.msgRadius ?? s.radius ?? 16;
   const style = s.msgStyle;
   const boxed = style === 'bubbles' || style === 'cards';
-  const user = { padding: `${pad * 0.7}px ${pad}px`, borderRadius: px(r), background: p.userBg, color: p.userText, maxWidth: '88%', alignSelf: s.userAlign === 'start' ? 'flex-start' : s.userAlign === 'full' || style === 'cards' ? 'stretch' : 'flex-end' };
+  const user = { padding: `${pad * 0.7}px ${pad}px`, borderRadius: px(r), background: p.userBg, color: p.userText, maxWidth: '88%', alignSelf: s.userAlign === 'full' || (style === 'cards' && s.userAlign === 'site') ? 'stretch' : (s.userAlign !== 'left') === panel.rtl ? 'flex-start' : 'flex-end' };
   const model = boxed ? { padding: `${pad * 0.8}px ${pad}px`, borderRadius: px(r), background: p.modelBg, color: p.modelText, border: `${bw} solid ${p.border}` } : {};
   if (style === 'lines') { Object.assign(user, { background: 'none', borderRadius: 0, borderInlineStart: `3px solid ${p.accent}`, alignSelf: 'stretch', color: p.text }); Object.assign(model, { paddingInlineStart: px(pad), borderInlineStart: `3px solid ${p.border}` }); }
   if (style === 'plain') Object.assign(user, { background: 'none', padding: 0, alignSelf: 'stretch', color: p.text, fontWeight: 600 });

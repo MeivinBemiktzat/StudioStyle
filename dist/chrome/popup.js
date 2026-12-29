@@ -207,7 +207,7 @@ var SETTINGS = [
   choice("density", "shape", ["צפיפות", "Density"], [SITE, ["compact", ["צפוף", "Compact"]], ["cozy", ["נוח", "Cozy"]], ["roomy", ["מרווח", "Roomy"]]]),
   choice("scrollbar", "shape", ["פסי גלילה", "Scrollbars"], [SITE, ["thin", ["דקים", "Thin"]], ["accent", ["צבעוניים", "Accent"]], ["hidden", ["מוסתרים", "Hidden"]]]),
   choice("msgStyle", "messages", ["סגנון", "Style"], [SITE, ["bubbles", ["בועות", "Bubbles"]], ["cards", ["כרטיסים", "Cards"]], ["lines", ["קווים", "Lines"]], ["plain", ["נקי", "Plain"]]]),
-  choice("userAlign", "messages", ["מיקום ההודעות שלי", "My message position"], [SITE, ["start", ["בצד ההתחלה", "Start side"]], ["end", ["בצד הסיום", "End side"]], ["full", ["לכל הרוחב", "Full width"]]]),
+  choice("userAlign", "messages", ["מיקום ההודעות שלי", "My message position"], [SITE, ["right", ["בצד ימין", "Right"]], ["left", ["בצד שמאל", "Left"]], ["full", ["לכל הרוחב", "Full width"]]], "site", ["כברירת מחדל ההודעות שלי בצד ימין, גם בממשק עברי וגם באנגלי.", "By default my messages sit on the right, in both Hebrew and English layouts."]),
   range("chatWidth", "messages", ["רוחב השיחה", "Conversation width"], 560, 1800, 20, 936),
   range("msgGap", "messages", ["רווח בין הודעות", "Gap between messages"], 0, 64, 2, 8),
   range("msgPad", "messages", ["ריווח פנימי", "Inner padding"], 0, 40, 1, 12),
@@ -293,6 +293,7 @@ function sanitizeValue(id, v) {
 function sanitizeSettings(raw) {
   const out = {};
   if (raw && typeof raw === "object") {
+    if (raw.userAlign === "start" || raw.userAlign === "end") raw = { ...raw, userAlign: raw.userAlign === "start" === (raw.siteDir === "rtl") ? "right" : "left" };
     for (const d of SETTINGS) {
       if (!Object.hasOwn(raw, d.id)) continue;
       const v = sanitizeValue(d.id, raw[d.id]);

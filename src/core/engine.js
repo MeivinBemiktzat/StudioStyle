@@ -2,11 +2,17 @@ import { buildCSS } from './css.js';
 import { detectDir } from './bidi.js';
 import { fontUrl, fontsInUse } from './fonts.js';
 import { SITE } from './site.js';
-import { translate, FLIP_ICONS } from './hebrew-ui.js';
+import { translate, translateFixed, FLIP_ICONS } from './hebrew-ui.js';
+import { Mirror } from './mirror.js';
 
 const BLOCKS = 'p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,details,summary';
 // Text the user or the model wrote, and editors: never translated.
-const PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, ms-prompt-renderer, ms-prompt-chunk, pre, code, textarea, input, [contenteditable], .monaco-editor, ms-library-table tbody, .flyout-item-link, .page-title, .mode-title, script, style, studio-style, ${SITE.icons}`;
+const PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, pre, code, textarea, input, [contenteditable]:not([contenteditable="false"]), .monaco-editor, script, style, studio-style, ss-tools, ${SITE.icons}`;
+// The user's own titles next to a few fixed labels: only the labels are translated.
+const NAMES = 'ms-library-table tbody, .flyout-item-link, .page-title, .mode-title';
+const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
+const ATTR_SEL = ATTRS.map((a) => `[${a}]`).join(',');
+const CONTROL = 'button, [role="button"], [ms-button], textarea, input';
 
 /** Applies the store's settings to the page and keeps them applied while the app re-renders. */
 export class Engine {
@@ -16,7 +22,9 @@ export class Engine {
     this.root = doc.documentElement;
     this.css = null;
     this.dirty = new Set();
-    this.translated = new Map();
+    this.translated = new Map(); // text node → what we replaced
+    this.attrs = new Map(); // element → attribute → what we replaced
+    this.mirror = new Mirror(doc);
     this.siteMode = null;
     this.media = matchMedia('(prefers-color-scheme: dark)');
   }
@@ -28,7 +36,7 @@ export class Engine {
     this.unsubscribe = this.store.subscribe((_, why) => { if (why !== 'saved') this.apply(); });
     this.media.addEventListener('change', () => this.apply());
     this.observer = new MutationObserver((list) => this.onMutations(list));
-    this.observer.observe(this.root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-studiostyle'] });
+    this.observer.observe(this.root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-studiostyle', ...ATTRS] });
     this.doc.addEventListener('input', (e) => { if (e.target?.localName === 'textarea') this.inputDir(e.target); }, true);
   }
 
@@ -76,6 +84,7 @@ export class Engine {
       delete this.root.dataset.ssMode;
       this.style.remove();
     }
+    this.mirror.set(this.on && this.settings.siteDir === 'rtl');
     this.syncMode();
     const s = this.settings;
     const key = JSON.stringify([this.on, s.msgDir, s.inputDir, s.siteLang, s.siteDir]);
@@ -97,15 +106,21 @@ export class Engine {
 
   // ---- watching the app ---------------------------------------------------
   onMutations(list) {
-    let modeChanged = false;
+    let modeChanged = false, sheets = false;
     for (const m of list) {
+      if (m.type === 'attributes' && ATTRS.includes(m.attributeName)) { if (this.on && this.settings.siteLang === 'he') this.translateAttr(m.target, m.attributeName); continue; }
       if (m.type === 'attributes') { if (m.target === this.root || m.target === this.doc.body) modeChanged = true; continue; }
       if (m.type === 'characterData') { this.dirty.add(m.target); continue; }
-      for (const n of m.addedNodes) if (n !== this.style && n.localName !== 'studio-style') this.dirty.add(n);
+      if (m.target.localName === 'style' || m.target.localName === 'head') sheets = true;
+      for (const n of m.addedNodes) {
+        if (n.localName === 'style' || n.localName === 'link') sheets = true;
+        if (n !== this.style && n.localName !== 'studio-style' && n.localName !== 'ss-tools') this.dirty.add(n);
+      }
       if (m.addedNodes.length === 0 && m.removedNodes.length) this.dirty.add(m.target);
       if (m.target === this.root) modeChanged = true;
     }
     if (this.on && (!this.style.isConnected || this.root.dataset.studiostyle !== 'on')) { this.root.dataset.studiostyle = 'on'; this.attach(); }
+    if (sheets) this.mirror.scan(); // before the next paint, so new parts never appear unmirrored
     if (modeChanged) this.syncMode();
     if (this.dirty.size && !this.pending) this.pending = setTimeout(() => this.flush(), 80);
   }
@@ -125,10 +140,12 @@ export class Engine {
       if (n.nodeType === 1) this.textareas(el);
     }
     boxes.forEach((b) => this.messageDir(b));
-    if (this.translated.size > 500) for (const n of this.translated.keys()) if (!(n.element || n).isConnected) this.translated.delete(n);
+    for (const map of [this.translated, this.attrs]) if (map.size > 800) for (const n of map.keys()) if (!n.isConnected) map.delete(n);
+    this.onChange?.();
   }
   scanAll() {
     if (!this.on || !this.doc.body) return;
+    this.mirror.scan();
     this.boxesIn(this.doc.body).forEach((b) => this.messageDir(b));
     this.textareas(this.doc.body);
     this.translateTree(this.doc.body);
@@ -181,15 +198,10 @@ export class Engine {
     const he = this.settings.siteLang === 'he', flip = this.settings.siteDir === 'rtl';
     if (!he && !flip) return;
     if (node.nodeType === 3) { if (he && node.parentElement && !node.parentElement.closest(PRIVATE)) this.translateText(node); return; }
-    if (node.nodeType !== 1 || node.localName === 'studio-style') return;
+    if (node.nodeType !== 1 || node.closest('studio-style, ss-tools')) return;
     if (flip) for (const i of node.matches(SITE.icons) ? [node] : node.querySelectorAll(SITE.icons)) i.toggleAttribute('data-ss-flip', FLIP_ICONS.has(i.textContent.trim()) && !i.querySelector('span'));
     if (!he) return;
-    const inputs = node.matches('textarea,input') ? [node] : node.querySelectorAll('textarea[placeholder],input[placeholder]');
-    for (const el of inputs) {
-      if (el.closest('studio-style')) continue;
-      const v = translate(el.placeholder);
-      if (v) { this.translated.set({ element: el }, { from: el.placeholder, to: v }); el.placeholder = v; if (el.localName === 'textarea') this.inputDir(el); }
-    }
+    for (const el of [...(node.matches(ATTR_SEL) ? [node] : []), ...node.querySelectorAll(ATTR_SEL)]) for (const a of ATTRS) if (el.hasAttribute(a)) this.translateAttr(el, a);
     if (node.closest(PRIVATE)) return;
     const w = this.doc.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) => (n.nodeType === 1 ? (n.matches(PRIVATE) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT));
     const texts = [];
@@ -197,18 +209,31 @@ export class Engine {
     texts.forEach((n) => this.translateText(n));
   }
   translateText(n) {
-    const v = translate(n.data);
+    const v = (n.parentElement?.closest(NAMES) ? translateFixed : translate)(n.data);
     if (v) { this.translated.set(n, { from: n.data, to: v }); n.data = v; }
+  }
+  translateAttr(el, name) {
+    const from = el.getAttribute(name);
+    if (!from || this.attrs.get(el)?.[name]?.to === from) return;
+    // Inside messages and editors only controls carry interface text; the rest belongs to the author.
+    if (el.closest('studio-style, ss-tools') || (el.closest(PRIVATE) && !el.matches(CONTROL))) return;
+    const v = (el.closest(NAMES) ? translateFixed : translate)(from);
+    if (!v) return;
+    const mine = this.attrs.get(el) || {};
+    mine[name] = { from, to: v };
+    this.attrs.set(el, mine);
+    el.setAttribute(name, v);
+    if (name === 'placeholder' && el.localName === 'textarea') this.inputDir(el);
   }
 
   resetText() {
     for (const el of this.doc.querySelectorAll('[data-ss-dir]')) { if (el.localName !== 'textarea') el.removeAttribute('dir'); delete el.dataset.ssDir; }
     this.doc.querySelectorAll('[data-ss-flip]').forEach((i) => i.removeAttribute('data-ss-flip'));
-    for (const [n, { from, to }] of this.translated) {
-      // Only undo what is still ours; the app may have changed it since.
-      if (n.element) { if (n.element.placeholder === to) n.element.placeholder = from; } else if (n.data === to) n.data = from;
-    }
+    // Only undo what is still ours; the app may have changed it since.
+    for (const [n, { from, to }] of this.translated) if (n.data === to) n.data = from;
+    for (const [el, names] of this.attrs) for (const [a, { from, to }] of Object.entries(names)) if (el.getAttribute(a) === to) el.setAttribute(a, from);
     this.translated.clear();
+    this.attrs.clear();
   }
 }
 
