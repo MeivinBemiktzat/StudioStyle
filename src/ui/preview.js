@@ -22,7 +22,7 @@ export function preview(panel) {
   const shadow = { none: 'none', soft: '0 2px 10px rgba(0,0,0,.07)', medium: '0 4px 16px rgba(0,0,0,.15)', strong: '0 8px 26px rgba(0,0,0,.26)' }[s.shadow] || '0 1px 4px rgba(0,0,0,.06)';
   const dirOf = (m) => (m === 'rtl' || m === 'ltr' ? m : panel.rtl ? 'rtl' : 'ltr');
   const c = (i, x) => h('span', { style: { color: syn[i] } }, x);
-  const bg = { dots: `radial-gradient(${alpha(p.accent, 0.4)} 1px,transparent 1.2px) 0 0/14px 14px`, grid: `linear-gradient(${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px`, aurora: `radial-gradient(circle at 10% 0,${alpha(p.accent, 0.4)},transparent 60%),radial-gradient(circle at 100% 100%,${alpha('#ff5fa2', 0.25)},transparent 55%)` }[s.bgKind];
+  const bg = { dots: `radial-gradient(${alpha(p.accent, 0.4)} 1px,transparent 1.2px) 0 0/14px 14px`, grid: `linear-gradient(${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px`, gradient: `linear-gradient(160deg,${alpha(p.accent, 0.32)},transparent 60%)`, rings: `repeating-radial-gradient(circle at 50% 120%,${alpha(p.accent, 0.22)} 0 1px,transparent 1px 16px)`, paper: `linear-gradient(transparent calc(100% - 1px),${alpha(p.accent, 0.25)} 0) 0 0/100% 18px`, aurora: `radial-gradient(circle at 10% 0,${alpha(p.accent, 0.4)},transparent 60%),radial-gradient(circle at 100% 100%,${alpha('#ff5fa2', 0.25)},transparent 55%)` }[s.bgKind];
   const rtlSite = s.siteDir === 'rtl';
   const navRight = s.navSide === 'right' || (s.navSide === 'site' && rtlSite);
   const lineStyle = { fontSize: size, lineHeight: line };

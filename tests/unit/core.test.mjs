@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contrast } from '../../src/core/color.js';
-import { THEMES, SYNTAX, palette } from '../../src/core/themes.js';
+import { THEMES, SYNTAX, palette, paletteFor, grow, hsl } from '../../src/core/themes.js';
 import { detectDir } from '../../src/core/bidi.js';
-import { SETTINGS, CATEGORIES, DEFAULTS, PRESETS, sanitizeSettings, sanitizeValue, withDefaults } from '../../src/core/schema.js';
+import { SETTINGS, CATEGORIES, DEFAULTS, PRESETS, sanitizeSettings, sanitizeValue, withDefaults, resolveMode } from '../../src/core/schema.js';
 import { HIDEABLE } from '../../src/core/site.js';
 import { buildCSS } from '../../src/core/css.js';
-import { Store, normalizeState, parseImport, serialize } from '../../src/core/store.js';
-import { translate, HE } from '../../src/core/hebrew-ui.js';
+import { Store, normalizeState, parseImport, serialize, toCode, fromCode } from '../../src/core/store.js';
+import { mirrorStyle, flipTransform } from '../../src/core/mirror.js';
+import { TSTR } from '../../src/ui/tool-strings.js';
+import { translate, translateFixed, HE, HE_PATTERNS } from '../../src/core/hebrew-ui.js';
 import { STR } from '../../src/ui/strings.js';
 import { isNewer } from '../../src/core/update.js';
 
@@ -118,6 +120,57 @@ test('corrupt storage falls back to a working state', () => {
 test('interface translation is exact-match only', () => {
   assert.equal(translate(' Run settings '), ' הגדרות הרצה '); assert.equal(translate('Run settings please'), null); assert.equal(translate('constructor'), null);
   for (const [k, v] of Object.entries(HE)) assert.ok(v.trim(), k);
+});
+
+test('interface translation: tails, counts, dates, clean output', () => {
+  for (const [en, he] of [['Settings:', 'הגדרות:'], ['1,204 tokens', '1,204 אסימונים'], ['1 token', 'אסימון אחד'], ['2 days ago', 'לפני יומיים'], ['Updated Jan 3, 2026', 'עודכן ב-3 בינואר 2026']]) assert.equal(translate(en), he, en);
+  assert.equal(translate('Things I bought By the river, and more. Then'), null);
+  assert.equal(translateFixed('Settings'), null); assert.equal(translateFixed('Untitled prompt'), 'הנחיה ללא שם');
+  for (const [en, he] of HE_PATTERNS) { const n = (en.match(/\{[nd*]\}/g) || []).length; for (const [, i] of he.matchAll(/\{(\d)\}/g)) assert.ok(+i < n, en); }
+  for (const he of Object.values(HE)) assert.equal(translate(he) === null || /[A-Za-z]{2}/.test(he), true, he);
+});
+
+test('mirroring swaps sides and is its own inverse', () => {
+  const style = (o) => ({ m: new Map(Object.entries(o)), getPropertyValue(p) { return this.m.get(p) || ''; }, getPropertyPriority() { return ''; }, setProperty(p, v) { this.m.set(p, v); }, removeProperty(p) { this.m.delete(p); } });
+  const src = { left: '12px', 'margin-right': '4px', 'text-align': 'left', padding: '1px var(--a) 2px var(--b)', transform: 'translateX(calc(50% - 2px)) rotate(90deg)', 'border-radius': 'var(--r) 0 0 var(--r)' };
+  const s = style(src);
+  assert.ok(mirrorStyle(s));
+  assert.deepEqual(Object.fromEntries(s.m), { right: '12px', 'margin-left': '4px', 'text-align': 'right', padding: '1px var(--b) 2px var(--a)', transform: 'translateX(calc(-1 * (50% - 2px))) rotate(90deg)', 'border-radius': '0 var(--r) var(--r) 0' });
+  assert.equal(flipTransform('translate(-50%, 10px)'), 'translate(50%, 10px)');
+  assert.equal(mirrorStyle(style({ left: '0px', right: '0px', color: 'red' })), false);
+});
+
+test('a theme grown from any color is readable', () => {
+  for (let h = 0; h < 360; h += 15) for (const [s, l] of [[1, 0.5], [0.5, 0.3], [0.9, 0.85], [0, 0.5], [0.6, 0.08]]) for (const tone of ['calm', 'soft', 'vivid']) for (const m of ['light', 'dark']) {
+    const seed = hsl(h, s, l), p = paletteFor({ theme: 'own', seed, seedTone: tone, colors: {} }, m), at = `${seed} ${tone} ${m}`;
+    for (const bg of [p.bg, p.surface, p.sidebar]) { assert.ok(contrast(p.text, bg) >= 7, `${at} text`); assert.ok(contrast(p.muted, bg) >= 4.5, `${at} muted`); assert.ok(contrast(p.link, bg) >= 4.4, `${at} link`); }
+    assert.ok(contrast(p.userText, p.userBg) >= 7, `${at} mine`); assert.ok(contrast(p.onAccent, p.accent) >= 4.4, `${at} button`);
+  }
+  assert.equal(grow('nonsense').light.length, 6);
+});
+
+test('light and dark by time of day, across midnight too', () => {
+  const at = (h, a, b) => resolveMode({ mode: 'time', dayStart: a, dayEnd: b }, 'x', new Date(2026, 0, 1, h));
+  assert.deepEqual([6, 7, 18, 19].map((h) => at(h, null, null)), ['dark', 'light', 'light', 'dark']);
+  assert.deepEqual([21, 22, 2, 5].map((h) => at(h, 22, 5)), ['dark', 'light', 'light', 'dark']);
+  assert.equal(resolveMode({ mode: 'system' }, 'dark'), 'dark');
+});
+
+test('design codes travel without CSS and reject rubbish', () => {
+  const code = toCode({ name: 'הכחול שלי', s: { theme: 'own', seed: '#123456', customCss: 'body{}' } });
+  assert.deepEqual(fromCode(` ${code}\n`), { name: 'הכחול שלי', s: { theme: 'own', seed: '#123456' } });
+  for (const bad of ['', 'SS1-', 'SS1-!!!', 'hello', code.slice(0, 20)]) assert.throws(() => fromCode(bad), /format/);
+});
+
+test('saved prompts are validated, exported and imported', () => {
+  const st = normalizeState({ snippets: [{ name: 'א', text: 'שלום' }, { text: ' ' }, 5, { text: 'שורה\nשנייה' }] });
+  assert.deepEqual(st.snippets.map((x) => x.name), ['א', 'שורה']);
+  assert.deepEqual(parseImport(serialize([{ name: 'p', s: {} }], st.snippets)).snippets.map((x) => x.text), ['שלום', 'שורה\nשנייה']);
+  const keys = (o) => Object.keys(o).sort(); assert.deepEqual(keys(TSTR.he), keys(TSTR.en));
+});
+
+test('settings from version 1 keep my messages on the side they were', () => {
+  assert.equal(sanitizeSettings({ userAlign: 'start', siteDir: 'rtl' }).userAlign, 'right'); assert.equal(sanitizeSettings({ userAlign: 'start' }).userAlign, 'left'); assert.equal(sanitizeSettings({ userAlign: 'end' }).userAlign, 'right');
 });
 
 test('version comparison', () => { assert.ok(isNewer('1.10.0', '1.9.9')); assert.ok(!isNewer('1.0.0', '1.0.0')); assert.ok(!isNewer('1.0.0', '1.0.1')); });

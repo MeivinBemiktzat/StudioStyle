@@ -14,6 +14,7 @@ boot({
   if (!app || typeof GM_registerMenuCommand !== 'function') return;
   const he = app.store.prefs.lang === 'he';
   GM_registerMenuCommand(he ? 'פתיחת StudioStyle' : 'Open StudioStyle', () => app.panel.open());
+  GM_registerMenuCommand(he ? 'לוח פקודות' : 'Command palette', () => app.tools.palette());
   GM_registerMenuCommand(he ? 'מעבר לפרופיל הבא' : 'Next profile', () => app.panel.nextProfile());
   GM_registerMenuCommand(he ? 'הפעלה או כיבוי' : 'Turn on or off', () => app.store.setPref('enabled', !app.store.prefs.enabled));
 });

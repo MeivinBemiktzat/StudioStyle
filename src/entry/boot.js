@@ -1,6 +1,7 @@
 import { Store } from '../core/store.js';
 import { Engine } from '../core/engine.js';
 import { Panel } from '../ui/panel.js';
+import { Tools } from '../ui/tools.js';
 import { checkUpdate, URLS } from '../core/update.js';
 
 /* global __VERSION__ */
@@ -16,10 +17,12 @@ export async function boot({ backend, updateUrl, lastCheck, selfUpdating }) {
   const engine = new Engine(store);
   engine.start();
   const panel = new Panel(store, engine, { version: VERSION, updateUrl, projectUrl: URLS.project, checkUpdate: () => checkUpdate(VERSION) });
+  const tools = panel.tools = new Tools(store, engine, panel);
   const ready = () => {
     engine.syncMode();
     engine.scanAll();
     panel.mount();
+    tools.mount();
     if (!selfUpdating && store.prefs.updates) {
       setTimeout(async () => {
         try {
@@ -33,5 +36,5 @@ export async function boot({ backend, updateUrl, lastCheck, selfUpdating }) {
   };
   document.body ? ready() : document.addEventListener('DOMContentLoaded', ready, { once: true });
   addEventListener('pagehide', () => store.flush());
-  return { store, engine, panel };
+  return { store, engine, panel, tools };
 }

@@ -1,9 +1,11 @@
-import { palette, SYNTAX } from './themes.js';
+import { paletteFor, SYNTAX } from './themes.js';
 import { textStack, codeStack } from './fonts.js';
 import { SITE, TOKEN_HOSTS, HIDEABLE } from './site.js';
 import { alpha, mix, readable } from './color.js';
 import { goodUrl } from './schema.js';
 
+// What a reader takes in at once; paragraphs inside list items and quotes belong to their parent.
+const READ = `${SITE.cmark} :is(p,h1,h2,h3,h4,h5,h6,li,blockquote,table,${SITE.code}):not(:is(li,blockquote,table,${SITE.code}) *)`;
 export const ROOT = ':root[data-studiostyle]';
 const imp = (o) => Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}:${v}!important`).join(';');
 const rule = (sel, o) => { const b = typeof o === 'string' ? o : imp(o); return b ? `${sel}{${b}}\n` : ''; };
@@ -68,7 +70,7 @@ export function buildCSS(s) {
 
   for (const mode of ['light', 'dark']) {
     const R = `${ROOT}[data-ss-mode="${mode}"]`;
-    const p = palette(s.theme === 'none' ? 'studio' : s.theme, mode, s.colors[mode]);
+    const p = paletteFor(s, mode);
     if (themed) {
       css += rule(TOKEN_HOSTS.map((h) => `${R} ${h}`).join(','), tokens(p));
       css += rule(`${R},${R} body`, { 'background-color': p.bg });
@@ -90,6 +92,8 @@ export function buildCSS(s) {
       + rule(`${R} ${T} ${B}.user`, { 'background-color': p.userBg, color: p.userText });
     if (s.msgStyle === 'lines') css += rule(`${R} ${T} ${B}:not(.agent-environment)`, { 'border-inline-start': `3px solid ${p.border}` }) + rule(`${R} ${T} ${B}.user`, { 'border-inline-start-color': p.accent });
     if (s.cFrame !== 'site') css += rule(`${R} ${SITE.composer} ${SITE.composerBox}`, { border: s.cFrame === 'none' ? 'none' : `${s.borderWidth ?? (s.cFrame === 'accent' ? 1.5 : 1)}px solid ${s.cFrame === 'accent' ? p.accent : p.borderStrong}`, ...(s.cFrame === 'none' ? { 'box-shadow': 'none' } : {}) }) + rule(`${R} ${SITE.composer} ${SITE.composerBox}::after`, { display: 'none' });
+    if (s.headStyle !== 'site') css += rule(`${R} ${T} ${SITE.cmark} :is(h1,h2,h3)`, s.headStyle === 'accent' ? { color: p.link } : { 'border-bottom': `1px solid ${p.borderStrong}`, 'padding-bottom': '.25em' });
+    if (s.tableStyle !== 'site') css += rule(`${R} ${T} ${SITE.cmark} table`, { 'border-collapse': 'collapse' }) + (s.tableStyle === 'zebra' ? rule(`${R} ${T} ${SITE.cmark} tr:nth-child(odd):not(.table-header):not(:first-child)`, { 'background-color': alpha(p.text, 0.055) }) : rule(`${R} ${T} ${SITE.cmark} :is(th,td)`, { border: `1px solid ${p.borderStrong}` }));
     css += backdrop(R, s, p);
     if (s.scrollbar === 'accent') css += rule(`${R} *`, { 'scrollbar-width': 'thin', 'scrollbar-color': `${mix(p.bg, p.accent, 0.6)} transparent` });
     if (s.glass) {
@@ -101,6 +105,14 @@ export function buildCSS(s) {
 
   css += typography(s) + shape(s) + messages(s) + composer(s) + code(s) + layout(s) + direction(s);
 
+  // Marks found text without touching the page's DOM.
+  css += '::highlight(ss-find){background-color:Mark;color:MarkText}\n::highlight(ss-found){background-color:Highlight;color:HighlightText}\n';
+  if (s.warmth || s.dim) {
+    const w = (s.warmth || 0) / 100, d = 1 - (s.dim || 0) / 100;
+    const ch = [1, 1 - 0.22 * w, 1 - 0.58 * w].map((x) => Math.round(255 * x * d));
+    css += rule(`${ROOT}::after`, { content: '""', position: 'fixed', inset: '0', 'z-index': '2147483646', 'pointer-events': 'none', background: `rgb(${ch})`, 'mix-blend-mode': 'multiply' });
+  }
+  if (s.readFocus) css += `@media (hover:hover){${rule(`${ROOT} ${T} ${B}.model:has(${READ}:hover) ${READ}:not(:hover)`, { opacity: '.4' })}${rule(`${ROOT} ${T} ${B}.model ${READ}`, { transition: 'opacity .18s' })}}\n`;
   if (s.scrollbar === 'thin') css += rule(`${ROOT} *`, { 'scrollbar-width': 'thin' });
   if (s.scrollbar === 'hidden') css += rule(`${ROOT} *`, { 'scrollbar-width': 'none' });
   if (s.calm) css += rule(`${ROOT} *,${ROOT} *::before,${ROOT} *::after`, { 'animation-duration': '.01ms', 'animation-iteration-count': '1', 'transition-duration': '.01ms', 'scroll-behavior': 'auto' });
@@ -124,6 +136,9 @@ function backdrop(R, s, p) {
     aurora: { 'background-image': `radial-gradient(60vw 60vh at 12% 8%,${ink(0.5)},transparent 70%),radial-gradient(50vw 55vh at 92% 22%,${alpha(mix(p.accent, '#ff5fa2', 0.6), 0.4 * k)},transparent 70%),radial-gradient(60vw 50vh at 60% 105%,${alpha(mix(p.accent, '#19c9b0', 0.65), 0.4 * k)},transparent 70%)` },
     dots: { 'background-image': `radial-gradient(${ink(0.75)} 1.2px,transparent 1.3px)`, 'background-size': '22px 22px' },
     grid: { 'background-image': `linear-gradient(${ink(0.35)} 1px,transparent 1px),linear-gradient(90deg,${ink(0.35)} 1px,transparent 1px)`, 'background-size': '32px 32px' },
+    gradient: { 'background-image': `linear-gradient(160deg,${ink(0.42)},transparent 45%,${alpha(mix(p.accent, p.mode === 'dark' ? '#19c9b0' : '#ffb35c', 0.6), 0.34 * k)})` },
+    rings: { 'background-image': `repeating-radial-gradient(circle at 50% 120%,${ink(0.3)} 0 1.5px,transparent 1.5px 34px)` },
+    paper: { 'background-image': `linear-gradient(transparent calc(100% - 1px),${ink(0.45)} 0)`, 'background-size': '100% 32px' },
     image: { 'background-image': `linear-gradient(${alpha(p.bg, 1 - k * 0.85)},${alpha(p.bg, 1 - k * 0.85)}),url("${s.bgImage}")`, 'background-size': 'cover', 'background-position': 'center' },
   }[s.bgKind];
   return rule(`${R} ${SITE.frame}`, { 'background-color': p.bg, ...bg })
@@ -140,6 +155,7 @@ function typography(s) {
   if (s.uiScale) c += rule(`${ROOT} ${SITE.app},${ROOT} .cdk-overlay-container`, { zoom: s.uiScale / 100 });
   const md = under(SITE.markdown, `${ROOT} ${SITE.anyTurn}`);
   c += rule(md, { 'font-size': s.msgSize && `${s.msgSize}px`, 'line-height': s.msgLine ?? (s.msgSize ? 1.55 : null) });
+  if (s.fontHead !== 'site') c += rule(`${ROOT} ${SITE.anyTurn} ${SITE.cmark} :is(h1,h2,h3,h4,h5,h6)${''},${ROOT} ${SITE.anyTurn} ${SITE.cmark} :is(h1,h2,h3,h4,h5,h6) *:not(:is(${code}))`, { 'font-family': textStack(s.fontHead, 'none') });
   if (s.paraGap != null) c += rule(`${ROOT} ${SITE.turn} ${SITE.cmark} :is(p,ul,ol,blockquote,table):not(:last-child)`, { 'margin-bottom': `${s.paraGap}px` });
   return c;
 }
@@ -177,6 +193,8 @@ const gap = (n) => rule(`${ROOT} ${SITE.chat}`, { '--ms-chat-exchange-gap': `${n
 /** A physical side as a flex keyword, which depends on the interface direction. */
 const flexSide = (s, side) => ((side === 'right') === (s.siteDir === 'rtl') ? 'flex-start' : 'flex-end');
 
+const cssString = (v) => `"${v.replace(/["\\<>\n\r\f]/g, (x) => `\\${x.codePointAt(0).toString(16)} `)}"`;
+
 function messages(s) {
   const T = `${ROOT} ${SITE.turn}`, B = SITE.turnBox;
   let c = '';
@@ -204,6 +222,11 @@ function messages(s) {
   } else if (s.siteDir === 'rtl' && s.msgStyle === 'site') {
     // The site aligns my messages with flex-end, which becomes the left edge once the interface runs right to left.
     c += rule(T, { '--ms-chat-user-bubble-align': 'flex-start', '--ms-chat-user-bubble-inset': '0px', '--ms-chat-user-bubble-max-width': '85%' });
+  }
+  if (s.userMax != null) c += rule(`${T} ${B}.user ms-prompt-chunk.text-chunk`, { 'max-height': `${s.userMax}px`, 'overflow-y': 'auto', 'scrollbar-width': 'thin' });
+  for (const [who, name] of [['user', s.nameMe], ['model', s.nameModel]]) if (name) {
+    const L = `${T} ${B}.${who} .author-label`;
+    c += rule(L, { 'font-size': '0', opacity: '1' }) + rule(`${L} > .timestamp`, { 'font-size': '11px' }) + rule(`${L}::before`, { content: cssString(name), 'font-size': '12px', 'font-weight': '600', 'unicode-bidi': 'isolate' });
   }
   // The live and Build conversations have markup of their own, with the same trap.
   if (s.userAlign !== 'site' || s.siteDir === 'rtl') {
@@ -280,8 +303,10 @@ function direction(s) {
   if (s.siteDir === 'rtl') {
     // `direction` instead of the dir attribute: Angular reads dir at startup and would invert its sliders.
     // Physical positions, margins and borders are turned round in mirror.js.
-    c += rule(under(`${SITE.layout}, .cdk-overlay-pane > *`), { direction: 'rtl' });
-    c += rule(under('ms-code-block'), { direction: 'rtl' });
+    c += rule(under(`app-root, .glue-cookie-notification-bar, ${SITE.app}, ${SITE.layout}, .cdk-overlay-pane > *`), { direction: 'rtl' });
+    c += rule(under('ms-code-block'), { direction: 'rtl' }) + rule(under('[data-ss-ltr], pre, code, kbd, samp, .inline-code, .katex'), { direction: 'ltr' });
+    // Documentation articles stay in English, so they read as English from heading to last line.
+    c += rule(under('ms-docs-ast-node'), { direction: 'ltr', 'text-align': 'left' });
     // "1,204 tokens" keeps its word order in either language.
     c += rule(under('.token-container, .token-count-value, .v3-token-count-value, .turn-footer-token-pill, .model-run-time-pill'), { 'unicode-bidi': 'plaintext' });
     c += rule(under('mat-slider, .mat-mdc-slider, ms-slider input[type="range"], .mat-mdc-slide-toggle button, .mdc-switch, input[type="number"], input[type="url"], input[type="email"], .monaco-editor, audio, video'), { direction: 'ltr' });

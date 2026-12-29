@@ -9,15 +9,18 @@ const SITE = ['site', ['ברירת מחדל', 'Default']];
 const fontOpts = (f) => Object.entries(FONTS).filter(([, v]) => f(v)).map(([id, v]) => [id, [v.family, v.family]]);
 const range = (id, cat, label, min, max, step, base, unit = 'px', help) => ({ id, cat, type: 'range', label, min, max, step, base, unit, help, def: null });
 const choice = (id, cat, label, options, def = 'site', help, ui = 'segment') => ({ id, cat, type: 'choice', label, options, def, help, ui });
+const text = (id, cat, label, max, help) => ({ id, cat, type: 'text', label, max, def: '', help });
 const toggle = (id, cat, label, def = false, help) => ({ id, cat, type: 'toggle', label, def, help });
 
 export const CATEGORIES = [
   ['themes', ['ערכות נושא', 'Themes'], 'palette'],
   ['colors', ['צבעים', 'Colors'], 'drop'],
+  ['comfort', ['נוחות לעיניים', 'Eye comfort'], 'sun'],
   ['type', ['גופנים וטקסט', 'Typography'], 'type'],
   ['shape', ['צורה ומרווחים', 'Shape & spacing'], 'shape'],
   ['messages', ['הודעות', 'Messages'], 'chat'],
   ['composer', ['תיבת הכתיבה', 'Prompt box'], 'pen'],
+  ['tools', ['כלי שיחה', 'Chat tools'], 'tools'],
   ['code', ['קוד', 'Code'], 'code'],
   ['layout', ['מבנה הממשק', 'Layout'], 'layout'],
   ['hide', ['הצגה והסתרה', 'Show & hide'], 'eye'],
@@ -28,13 +31,23 @@ export const CATEGORIES = [
 ];
 
 export const SETTINGS = [
-  choice('mode', 'themes', ['תצוגה', 'Appearance'], [['site', ['כמו באתר', 'Follow site']], ['light', ['בהירה', 'Light']], ['dark', ['כהה', 'Dark']], ['system', ['כמו במחשב', 'Follow system']]]),
-  { id: 'theme', cat: 'themes', type: 'choice', ui: 'themes', label: ['ערכת נושא', 'Theme'], options: [['none', ['המראה המקורי', 'Original look']], ...THEMES.map((t) => [t.id, t.name])], def: 'studio' },
+  choice('mode', 'themes', ['תצוגה', 'Appearance'], [['site', ['כמו באתר', 'Follow site']], ['light', ['בהירה', 'Light']], ['dark', ['כהה', 'Dark']], ['system', ['כמו במחשב', 'Follow system']], ['time', ['לפי השעה', 'By time of day']]]),
+  { id: 'theme', cat: 'themes', type: 'choice', ui: 'themes', label: ['ערכת נושא', 'Theme'], options: [['none', ['המראה המקורי', 'Original look']], ['own', ['הצבע שלי', 'My color']], ...THEMES.map((t) => [t.id, t.name])], def: 'studio' },
+
+  { id: 'seed', cat: 'themes', type: 'color', label: ['הצבע שלי', 'My color'], def: '#5046e5', when: () => false },
+  choice('seedTone', 'themes', ['עוצמת הצבע ברקעים', 'Color in the backgrounds'], [['calm', ['מרומזת', 'Hint']], ['soft', ['רכה', 'Soft']], ['vivid', ['עשירה', 'Rich']]], 'soft'),
+
+  range('dayStart', 'comfort', ['תחילת התצוגה הבהירה', 'Light from'], 0, 23, 1, 7, 'h', ['השעות פעילות כשהתצוגה מוגדרת ״לפי השעה״.', 'Used when appearance is set to “By time of day”.']),
+  range('dayEnd', 'comfort', ['תחילת התצוגה הכהה', 'Dark from'], 0, 23, 1, 19, 'h'),
+  range('warmth', 'comfort', ['גוון חם', 'Warm tint'], 0, 100, 5, 0, '%', ['מפחית את האור הכחול ומקל על קריאה בשעות הערב.', 'Softens blue light for evening reading.']),
+  range('dim', 'comfort', ['עמעום', 'Dimming'], 0, 60, 5, 0, '%', ['מכהה את הדף מעבר לבהירות המזערית של המסך.', 'Darkens the page beyond the screen’s lowest brightness.']),
+  toggle('readFocus', 'comfort', ['ריכוז בפסקה אחת', 'One paragraph at a time'], false, ['כשהעכבר על פסקה, שאר התשובה מתעמעמת.', 'While the pointer is on a paragraph, the rest of the reply fades.']),
 
   { id: 'colors', cat: 'colors', type: 'colors', label: ['צבעים אישיים', 'Custom colors'], def: { light: {}, dark: {} } },
 
   choice('fontHe', 'type', ['גופן לעברית', 'Hebrew font'], [SITE, ...fontOpts((f) => f.he && f.kind !== 'mono')], 'heebo', ['לגופן המקורי של האתר אין אותיות עבריות, ולכן כדאי לבחור כאן גופן ייעודי.', 'The site’s own font has no Hebrew letters, so a dedicated one is recommended.'], 'fonts'),
   choice('fontLat', 'type', ['גופן לאנגלית', 'English font'], [SITE, ['match', ['זהה לגופן העברי', 'Same as Hebrew font']], ...fontOpts((f) => !f.he && f.kind !== 'mono')], 'site', null, 'select'),
+  choice('fontHead', 'type', ['גופן לכותרות', 'Heading font'], [SITE, ...fontOpts((f) => f.he && f.kind !== 'mono')], 'site', ['חל על כותרות בתוך תשובות המודל.', 'Applies to headings inside model replies.'], 'select'),
   range('uiScale', 'type', ['גודל הממשק', 'Interface size'], 80, 130, 5, 100, '%'),
   range('msgSize', 'type', ['גודל הטקסט בהודעות', 'Message text size'], 12, 24, 0.5, 15),
   range('msgLine', 'type', ['גובה שורה בהודעות', 'Message line height'], 1.2, 2.2, 0.05, 1.55, '×'),
@@ -52,6 +65,17 @@ export const SETTINGS = [
   range('msgGap', 'messages', ['רווח בין הודעות', 'Gap between messages'], 0, 64, 2, 8),
   range('msgPad', 'messages', ['ריווח פנימי', 'Inner padding'], 0, 40, 1, 12),
   range('msgRadius', 'messages', ['עיגול פינות ההודעה', 'Message corners'], 0, 32, 1, 18),
+
+  range('userMax', 'messages', ['גובה מרבי להודעות שלי', 'Maximum height of my messages'], 120, 1200, 20, 1200, 'px', ['הודעה ארוכה יותר תיגלל בתוך עצמה, והתשובה תישאר קרובה.', 'Longer messages scroll inside themselves, so the reply stays close.']),
+  choice('headStyle', 'messages', ['כותרות בתשובות', 'Headings in replies'], [SITE, ['accent', ['בצבע ההדגשה', 'Accent color']], ['line', ['עם קו תחתון', 'Underlined']]]),
+  choice('tableStyle', 'messages', ['טבלאות', 'Tables'], [SITE, ['zebra', ['שורות מתחלפות', 'Striped']], ['grid', ['רשת מלאה', 'Full grid']]]),
+  text('nameMe', 'messages', ['השם שמופיע מעל ההודעות שלי', 'Name shown above my messages'], 30),
+  text('nameModel', 'messages', ['השם שמופיע מעל תשובות המודל', 'Name shown above model replies'], 30),
+
+  toggle('rail', 'tools', ['סרגל כלים לצד השיחה', 'Tool rail beside the conversation'], true, ['ניווט, חיפוש, ייצוא והנחיות שמורות, בשוליים הריקים שליד ההודעות.', 'Navigation, search, export and saved prompts, in the empty margin next to the messages.']),
+  toggle('counter', 'tools', ['מונה מילים ותווים בזמן הכתיבה', 'Word and character count while typing']),
+  toggle('draft', 'tools', ['שחזור טיוטה', 'Draft recovery'], true, ['אם הדף נסגר או נטען מחדש לפני השליחה, אפשר להחזיר את הטקסט. הטיוטה נשמרת רק בלשונית הזאת.', 'If the page reloads before you send, the text can be brought back. Drafts stay in this tab only.']),
+  choice('doneAlert', 'tools', ['הודעה כשהתשובה מוכנה', 'Tell me when a reply is ready'], [['off', ['ללא', 'Off']], ['title', ['סימון בלשונית', 'Mark the tab']], ['sound', ['סימון וצליל', 'Mark and sound']]], 'off', ['פועל רק כשנמצאים בלשונית אחרת או בחלון אחר.', 'Only while you are in another tab or window.']),
 
   range('cRadius', 'composer', ['עיגול פינות', 'Corner radius'], 0, 36, 1, 24),
   range('cPad', 'composer', ['ריווח פנימי', 'Inner padding'], 4, 32, 1, 10),
@@ -83,7 +107,7 @@ export const SETTINGS = [
   choice('siteDir', 'hebrew', ['כיוון הממשק של AI Studio', 'AI Studio interface direction'], [SITE, ['rtl', ['ימין לשמאל', 'RTL']]], 'site', ['מעביר את סרגלי הצד, התפריטים והחלונות לסדר עברי.', 'Mirrors sidebars, menus and dialogs into right-to-left order.']),
   choice('siteLang', 'hebrew', ['שפת הממשק של AI Studio', 'AI Studio interface language'], [['site', ['אנגלית', 'English']], ['he', ['עברית', 'Hebrew']]], 'site', ['מתרגם כפתורים, תפריטים ותוויות. תוכן השיחות אינו משתנה.', 'Translates buttons, menus and labels. Conversation content is never touched.']),
 
-  choice('bgKind', 'background', ['סוג הרקע', 'Background type'], [['none', ['אחיד', 'Solid']], ['aurora', ['זוהר', 'Aurora']], ['dots', ['נקודות', 'Dots']], ['grid', ['רשת', 'Grid']], ['image', ['תמונה', 'Image']]], 'none'),
+  choice('bgKind', 'background', ['סוג הרקע', 'Background type'], [['none', ['אחיד', 'Solid']], ['aurora', ['זוהר', 'Aurora']], ['dots', ['נקודות', 'Dots']], ['grid', ['רשת', 'Grid']], ['gradient', ['מעבר צבע', 'Gradient']], ['rings', ['אדוות', 'Ripples']], ['paper', ['דף מחברת', 'Notebook']], ['image', ['תמונה', 'Image']]], 'none'),
   { id: 'bgImage', cat: 'background', type: 'url', label: ['כתובת התמונה', 'Image address'], def: '', when: (s) => s.bgKind === 'image', help: ['כתובת מלאה שמתחילה ב-https.', 'A full address starting with https.'] },
   range('bgStrength', 'background', ['עוצמה', 'Strength'], 5, 100, 5, 40, '%'),
   toggle('glass', 'background', ['סרגלים שקופים למחצה', 'Translucent panels'], false, ['ניכר במיוחד יחד עם רקע זוהר או תמונה.', 'Most visible with an aurora or image background.']),
@@ -91,6 +115,14 @@ export const SETTINGS = [
   toggle('calm', 'advanced', ['ביטול הנפשות', 'Turn off animations']),
   { id: 'customCss', cat: 'advanced', type: 'css', label: ['CSS אישי', 'Custom CSS'], def: '', help: ['נטען אחרון וגובר על כל שאר ההגדרות.', 'Loaded last, so it overrides every other setting.'] },
 ];
+
+/** Which mode a settings object asks for right now; `system` is what the computer prefers. */
+export function resolveMode(s, system, now = new Date()) {
+  if (s.mode === 'light' || s.mode === 'dark') return s.mode;
+  if (s.mode !== 'time') return system;
+  const a = s.dayStart ?? 7, b = s.dayEnd ?? 19, h = now.getHours();
+  return (a <= b ? h >= a && h < b : h >= a || h < b) ? 'light' : 'dark';
+}
 
 export const settingById = Object.fromEntries(SETTINGS.map((d) => [d.id, d]));
 const clone = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
@@ -112,6 +144,8 @@ export function sanitizeValue(id, v) {
   switch (d.type) {
     case 'range': return v === null ? null : typeof v === 'number' && Number.isFinite(v) ? Math.min(d.max, Math.max(d.min, v)) : undefined;
     case 'choice': return d.options.some(([o]) => o === v) ? v : undefined;
+    case 'text': return typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, d.max) : undefined;
+    case 'color': return normalizeHex(v) || undefined;
     case 'toggle': return typeof v === 'boolean' ? v : undefined;
     case 'set': return Array.isArray(v) ? d.values.filter((x) => v.includes(x)) : undefined;
     case 'selectors': return Array.isArray(v) ? [...new Set(v.filter(goodSelector))].slice(0, 200) : undefined;
@@ -149,5 +183,7 @@ export const PRESETS = [
   { id: 'dev', name: ['סביבת פיתוח', 'Developer'], note: ['צפוף, רחב, ממוקד קוד', 'Dense, wide, code first'], s: { theme: 'arctic', density: 'compact', radius: 6, msgStyle: 'lines', chatWidth: 1240, msgSize: 14, fontCode: 'jetbrains', syntax: 'one', codeSize: 13, codeRadius: 6 } },
   { id: 'glass', name: ['זכוכית', 'Glass'], note: ['זוהר רך ומשטחים שקופים', 'Soft glow, translucent panels'], s: { theme: 'lavender', bgKind: 'aurora', bgStrength: 60, glass: true, radius: 18, shadow: 'soft', msgStyle: 'bubbles', cRadius: 28 } },
   { id: 'minimal', name: ['מינימלי', 'Minimal'], note: ['פחות כפתורים, יותר שקט', 'Fewer buttons, more calm'], s: { theme: 'graphite', shadow: 'none', msgStyle: 'plain', hide: ['navPromo', 'navDisclaimer', 'banner', 'feedback', 'stats', 'disclaimer', 'callouts'] } },
+  { id: 'evening', name: ['ערב רגוע', 'Calm evening'], note: ['כהה, חם ומעומעם', 'Dark, warm and dimmed'], s: { theme: 'ember', mode: 'dark', warmth: 35, dim: 10, msgSize: 17, msgLine: 1.75, msgStyle: 'plain', shadow: 'none' } },
+  { id: 'notebook', name: ['מחברת', 'Notebook'], note: ['דף שורות וכותרות מסוגננות', 'Ruled page, styled headings'], s: { theme: 'jerusalem', bgKind: 'paper', bgStrength: 45, fontHe: 'frank', fontLat: 'lora', msgStyle: 'plain', headStyle: 'line', msgSize: 17, tableStyle: 'grid', shadow: 'none' } },
   { id: 'access', name: ['ראות מוגברת', 'High visibility'], note: ['ניגודיות וגודל מרביים', 'Maximum contrast and size'], s: { theme: 'contrast', msgSize: 19, msgLine: 1.75, cSize: 18, borderWidth: 2, msgStyle: 'cards', calm: true, uiScale: 110 } },
 ];

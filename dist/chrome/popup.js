@@ -92,6 +92,15 @@ var THEMES = [
   T("solar", "שמש", "Solar", ["#fdf6e3", "#f3ebd3", "#fffbf0", "#37474d", "#1c70a8", "#ece4c9"], ["#01252f", "#011e26", "#06303b", "#d3dddc", "#52a9e2", "#0b4351"]),
   T("neon", "ניאון", "Neon", ["#f8f8ff", "#eeeefc", "#ffffff", "#1a1838", "#6d28d9", "#e6e0ff"], ["#0d0b1c", "#090815", "#151230", "#e8e6fb", "#46e0d0", "#2a1d5e"]),
   T("sky", "תכלת", "Tekhelet", ["#f6faff", "#e9f2fd", "#ffffff", "#12283f", "#1667c0", "#d9e9fb"], ["#0f1722", "#0b121b", "#17222f", "#dfe9f4", "#74b6ff", "#1e3a5c"]),
+  T("jerusalem", "אבן ירושלמית", "Jerusalem stone", ["#faf6ef", "#f1eadd", "#fffdf8", "#35302a", "#8a5a2b", "#efe3cf"], ["#1b1916", "#151310", "#25221e", "#ebe5db", "#dcb27e", "#3e3427"]),
+  T("wine", "בציר", "Vintage", ["#fcf8f9", "#f4e9ec", "#ffffff", "#311820", "#7d1d3f", "#f1dbe2"], ["#190f13", "#13090d", "#24171c", "#efe0e5", "#e58aa8", "#451f2e"]),
+  T("turquoise", "אילת", "Eilat", ["#f3fcfb", "#e2f5f3", "#ffffff", "#0f3130", "#0b7772", "#cfeeeb"], ["#0b1b1b", "#071414", "#112626", "#d9edeb", "#43d1c6", "#134442"]),
+  T("honey", "דבש", "Honey", ["#fffbf0", "#fbf1d6", "#fffefa", "#352a10", "#8d6200", "#f9e8b8"], ["#1b170d", "#141008", "#262014", "#f0e8d3", "#f0bf4c", "#463715"]),
+  T("fog", "ערפל", "Fog", ["#f4f6f7", "#e9edef", "#fcfdfd", "#2a3338", "#4a6572", "#dde5e9"], ["#1a1e20", "#14171a", "#23282b", "#dde3e6", "#9fbccb", "#313d44"]),
+  T("anemone", "כלנית", "Anemone", ["#fffafa", "#fdeeee", "#ffffff", "#341616", "#c22727", "#fce0e0"], ["#1b1010", "#140a0a", "#261717", "#f4e2e2", "#ff8b85", "#4d2020"]),
+  T("iris", "אירוס", "Iris", ["#f8f8ff", "#ececfb", "#ffffff", "#1d1b3f", "#4b3fae", "#dfddf8"], ["#12111f", "#0d0c17", "#1b1a2c", "#e4e3f4", "#a39bf2", "#302c58"]),
+  T("ember", "גחלים", "Embers", ["#fcf6f1", "#f5e9df", "#fffdfb", "#38251a", "#a9441a", "#f5dccb"], ["#17110d", "#110c09", "#211914", "#e9d9cb", "#e8925a", "#432a1c"]),
+  T("ink", "דיו", "Ink", ["#f8f7f3", "#efeee8", "#fdfcf9", "#1c1c1a", "#2b2b29", "#e7e5dd"], ["#1a1a19", "#141413", "#222221", "#dedcd4", "#d8d4c6", "#33322f"], "base"),
   T("contrast", "ניגודיות גבוהה", "High contrast", ["#ffffff", "#ffffff", "#ffffff", "#000000", "#0000c8", "#e8e8ff"], ["#000000", "#000000", "#0a0a0a", "#ffffff", "#ffe14d", "#2a2a00"], "base")
 ];
 var themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
@@ -109,46 +118,66 @@ var COLOR_KEYS = [
   ["composerBg", ["תיבת הכתיבה", "Prompt box"]],
   ["codeBg", ["רקע הקוד", "Code background"]]
 ];
-function palette(themeId, mode, overrides = {}) {
+var toHsl = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const h2 = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h2 * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
+};
+var hsl = (h2, s, l) => {
+  const a = s * Math.min(l, 1 - l), f = (n) => {
+    const k = (n + h2 / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+function grow(color, tone = "soft") {
+  const [h2, s0] = toHsl(normalizeHex(color) || "#5046e5"), s = Math.min(s0, 0.85), k = { calm: 0.12, soft: 0.4, vivid: 0.85 }[tone] ?? 0.4, q = s * k;
+  const light = [hsl(h2, q, 0.982), hsl(h2, q, 0.95), hsl(h2, q, 0.997), hsl(h2, Math.min(s, 0.35), 0.13), normalizeHex(color) || "#5046e5", hsl(h2, Math.min(1, q * 1.5), 0.92)];
+  const dark2 = [hsl(h2, q * 0.5, 0.09), hsl(h2, q * 0.5, 0.065), hsl(h2, q * 0.45, 0.125), hsl(h2, Math.min(s, 0.2), 0.91), hsl(h2, Math.max(s * 0.8, s0 ? 0.3 : 0), 0.72), hsl(h2, q * 0.75, 0.22)];
+  light[4] = readable(light[4], [light[0], light[2]], 4.5);
+  return { light, dark: dark2 };
+}
+var paletteFor = (s, mode) => palette(s.theme === "none" ? "studio" : s.theme, mode, s.colors?.[mode], s.theme === "own" ? grow(s.seed, s.seedTone) : null);
+function palette(themeId, mode, overrides = {}, seeds = null) {
   const o = {};
   for (const [k] of COLOR_KEYS) {
     const v = normalizeHex(overrides[k]);
     if (v) o[k] = v;
   }
-  const [bg0, side0, surf0, text0, accent0, user0] = themeById(themeId)[mode];
+  const [bg0, side0, surf0, text0, accent0, user0] = (seeds || themeById(themeId))[mode];
   const hc = themeId === "contrast";
   const bg = o.bg || bg0, sidebar = o.sidebar || side0, surface = o.surface || surf0;
-  const text = o.text || readable(text0, [bg, surface, sidebar], 7);
+  const text2 = o.text || readable(text0, [bg, surface, sidebar], 7);
   const accent = o.accent || accent0;
   const dark2 = mode === "dark";
   const userBg = o.userBg || user0;
-  const muted = o.muted || readable(mix(text, bg, hc ? 0.1 : 0.36), [bg, surface, sidebar, mix(surface, text, 0.06)], hc ? 7 : 4.6);
+  const muted = o.muted || readable(mix(text2, bg, hc ? 0.1 : 0.36), [bg, surface, sidebar, mix(surface, text2, 0.06)], hc ? 7 : 4.6);
   return {
     mode,
     bg,
     sidebar,
     surface,
-    text,
+    text: text2,
     muted,
     accent,
     onAccent: onColor(accent),
-    border: o.border || mix(bg, text, hc ? 0.75 : dark2 ? 0.15 : 0.12),
-    borderStrong: o.border ? mix(o.border, text, 0.25) : mix(bg, text, hc ? 1 : dark2 ? 0.27 : 0.24),
-    raised: mix(surface, text, dark2 ? 0.05 : 0.035),
-    raisedHigh: mix(surface, text, dark2 ? 0.1 : 0.07),
-    hover: mix(bg, text, dark2 ? 0.09 : 0.06),
+    border: o.border || mix(bg, text2, hc ? 0.75 : dark2 ? 0.15 : 0.12),
+    borderStrong: o.border ? mix(o.border, text2, 0.25) : mix(bg, text2, hc ? 1 : dark2 ? 0.27 : 0.24),
+    raised: mix(surface, text2, dark2 ? 0.05 : 0.035),
+    raisedHigh: mix(surface, text2, dark2 ? 0.1 : 0.07),
+    hover: mix(bg, text2, dark2 ? 0.09 : 0.06),
     active: mix(bg, accent, dark2 ? 0.26 : 0.14),
     accentSoft: mix(surface, accent, dark2 ? 0.28 : 0.14),
     accentHover: mix(accent, dark2 ? "#ffffff" : "#000000", 0.14),
-    disabled: mix(text, bg, 0.52),
+    disabled: mix(text2, bg, 0.52),
     link: o.link || readable(accent, [bg, surface, userBg], 4.5),
     userBg,
-    userText: readable(text, userBg, 7),
+    userText: readable(text2, userBg, 7),
     modelBg: o.modelBg || surface,
-    modelText: readable(text, o.modelBg || surface, 7),
+    modelText: readable(text2, o.modelBg || surface, 7),
     composerBg: o.composerBg || surface,
-    composerText: readable(text, o.composerBg || surface, 7),
-    codeBg: o.codeBg || mix(surface, dark2 ? "#000000" : text, dark2 ? 0.22 : 0.04)
+    composerText: readable(text2, o.composerBg || surface, 7),
+    codeBg: o.codeBg || mix(surface, dark2 ? "#000000" : text2, dark2 ? 0.22 : 0.04)
   };
 }
 var SYNTAX = {
@@ -169,7 +198,7 @@ var HIDEABLE = [
   ["banner", ["הודעות מערכת בראש הדף", "Site-wide banners"], "top", "ms-global-banner"],
   ["tokens", ["מונה האסימונים", "Token counter"], "top", "ms-playground-toolbar .token-container, ms-token-count"],
   ["compare", ["כפתור מצב השוואה", "Compare mode button"], "top", "[data-test-compare]"],
-  ["incognito", ["צ׳אט זמני", "Temporary chat"], "top", "[data-test-incognito-toggle]"],
+  ["incognito", ["שיחה זמנית", "Temporary chat"], "top", "[data-test-incognito-toggle]"],
   ["raw", ["תצוגת פלט גולמי", "Raw output toggle"], "top", "[data-test-raw-mode]"],
   ["labels", ["שם הכותב מעל ההודעה", "Author label"], "chat", "ms-chat-turn .author-label"],
   ["thoughts", ["מהלך החשיבה של המודל", "Model thoughts"], "chat", "ms-thought-chunk"],
@@ -179,7 +208,7 @@ var HIDEABLE = [
   ["callouts", ["הצעות תשלום ושדרוג", "Billing and upgrade callouts"], "chat", "ms-upgrade-options-callout, ms-paid-api-key-callout, ms-drive-permission-nudge"],
   ["mic", ["כפתור הכתבה קולית", "Voice typing button"], "chat", "ms-prompt-box ms-stt-button"],
   ["run", ["לוח הגדרות ההרצה כולו", "Entire run settings panel"], "run", "ms-right-side-panel"],
-  ["getCode", ["כפתור Get code", "Get code button"], "run", "ms-get-code-button, ms-get-code-pill-button"],
+  ["getCode", ["כפתור קבלת קוד", "Get code button"], "run", "ms-get-code-button, ms-get-code-pill-button"],
   ["sysCard", ["הנחיות מערכת בלוח", "System instructions card"], "run", "ms-run-settings ms-system-instructions-card"],
   ["temperature", ["מחוון הטמפרטורה", "Temperature slider"], "run", '[data-test-id="temperatureSliderContainer"]'],
   ["tools", ["כותרת קבוצת הכלים", "Tools group header"], "run", '[data-test-id="toolsGroupHeader"]']
@@ -190,13 +219,22 @@ var SITE = ["site", ["ברירת מחדל", "Default"]];
 var fontOpts = (f) => Object.entries(FONTS).filter(([, v]) => f(v)).map(([id, v]) => [id, [v.family, v.family]]);
 var range = (id, cat, label, min, max, step, base, unit = "px", help) => ({ id, cat, type: "range", label, min, max, step, base, unit, help, def: null });
 var choice = (id, cat, label, options, def = "site", help, ui = "segment") => ({ id, cat, type: "choice", label, options, def, help, ui });
+var text = (id, cat, label, max, help) => ({ id, cat, type: "text", label, max, def: "", help });
 var toggle = (id, cat, label, def = false, help) => ({ id, cat, type: "toggle", label, def, help });
 var SETTINGS = [
-  choice("mode", "themes", ["תצוגה", "Appearance"], [["site", ["כמו באתר", "Follow site"]], ["light", ["בהירה", "Light"]], ["dark", ["כהה", "Dark"]], ["system", ["כמו במחשב", "Follow system"]]]),
-  { id: "theme", cat: "themes", type: "choice", ui: "themes", label: ["ערכת נושא", "Theme"], options: [["none", ["המראה המקורי", "Original look"]], ...THEMES.map((t) => [t.id, t.name])], def: "studio" },
+  choice("mode", "themes", ["תצוגה", "Appearance"], [["site", ["כמו באתר", "Follow site"]], ["light", ["בהירה", "Light"]], ["dark", ["כהה", "Dark"]], ["system", ["כמו במחשב", "Follow system"]], ["time", ["לפי השעה", "By time of day"]]]),
+  { id: "theme", cat: "themes", type: "choice", ui: "themes", label: ["ערכת נושא", "Theme"], options: [["none", ["המראה המקורי", "Original look"]], ["own", ["הצבע שלי", "My color"]], ...THEMES.map((t) => [t.id, t.name])], def: "studio" },
+  { id: "seed", cat: "themes", type: "color", label: ["הצבע שלי", "My color"], def: "#5046e5", when: () => false },
+  choice("seedTone", "themes", ["עוצמת הצבע ברקעים", "Color in the backgrounds"], [["calm", ["מרומזת", "Hint"]], ["soft", ["רכה", "Soft"]], ["vivid", ["עשירה", "Rich"]]], "soft"),
+  range("dayStart", "comfort", ["תחילת התצוגה הבהירה", "Light from"], 0, 23, 1, 7, "h", ["השעות פעילות כשהתצוגה מוגדרת ״לפי השעה״.", "Used when appearance is set to “By time of day”."]),
+  range("dayEnd", "comfort", ["תחילת התצוגה הכהה", "Dark from"], 0, 23, 1, 19, "h"),
+  range("warmth", "comfort", ["גוון חם", "Warm tint"], 0, 100, 5, 0, "%", ["מפחית את האור הכחול ומקל על קריאה בשעות הערב.", "Softens blue light for evening reading."]),
+  range("dim", "comfort", ["עמעום", "Dimming"], 0, 60, 5, 0, "%", ["מכהה את הדף מעבר לבהירות המזערית של המסך.", "Darkens the page beyond the screen’s lowest brightness."]),
+  toggle("readFocus", "comfort", ["ריכוז בפסקה אחת", "One paragraph at a time"], false, ["כשהעכבר על פסקה, שאר התשובה מתעמעמת.", "While the pointer is on a paragraph, the rest of the reply fades."]),
   { id: "colors", cat: "colors", type: "colors", label: ["צבעים אישיים", "Custom colors"], def: { light: {}, dark: {} } },
   choice("fontHe", "type", ["גופן לעברית", "Hebrew font"], [SITE, ...fontOpts((f) => f.he && f.kind !== "mono")], "heebo", ["לגופן המקורי של האתר אין אותיות עבריות, ולכן כדאי לבחור כאן גופן ייעודי.", "The site’s own font has no Hebrew letters, so a dedicated one is recommended."], "fonts"),
   choice("fontLat", "type", ["גופן לאנגלית", "English font"], [SITE, ["match", ["זהה לגופן העברי", "Same as Hebrew font"]], ...fontOpts((f) => !f.he && f.kind !== "mono")], "site", null, "select"),
+  choice("fontHead", "type", ["גופן לכותרות", "Heading font"], [SITE, ...fontOpts((f) => f.he && f.kind !== "mono")], "site", ["חל על כותרות בתוך תשובות המודל.", "Applies to headings inside model replies."], "select"),
   range("uiScale", "type", ["גודל הממשק", "Interface size"], 80, 130, 5, 100, "%"),
   range("msgSize", "type", ["גודל הטקסט בהודעות", "Message text size"], 12, 24, 0.5, 15),
   range("msgLine", "type", ["גובה שורה בהודעות", "Message line height"], 1.2, 2.2, 0.05, 1.55, "×"),
@@ -212,6 +250,15 @@ var SETTINGS = [
   range("msgGap", "messages", ["רווח בין הודעות", "Gap between messages"], 0, 64, 2, 8),
   range("msgPad", "messages", ["ריווח פנימי", "Inner padding"], 0, 40, 1, 12),
   range("msgRadius", "messages", ["עיגול פינות ההודעה", "Message corners"], 0, 32, 1, 18),
+  range("userMax", "messages", ["גובה מרבי להודעות שלי", "Maximum height of my messages"], 120, 1200, 20, 1200, "px", ["הודעה ארוכה יותר תיגלל בתוך עצמה, והתשובה תישאר קרובה.", "Longer messages scroll inside themselves, so the reply stays close."]),
+  choice("headStyle", "messages", ["כותרות בתשובות", "Headings in replies"], [SITE, ["accent", ["בצבע ההדגשה", "Accent color"]], ["line", ["עם קו תחתון", "Underlined"]]]),
+  choice("tableStyle", "messages", ["טבלאות", "Tables"], [SITE, ["zebra", ["שורות מתחלפות", "Striped"]], ["grid", ["רשת מלאה", "Full grid"]]]),
+  text("nameMe", "messages", ["השם שמופיע מעל ההודעות שלי", "Name shown above my messages"], 30),
+  text("nameModel", "messages", ["השם שמופיע מעל תשובות המודל", "Name shown above model replies"], 30),
+  toggle("rail", "tools", ["סרגל כלים לצד השיחה", "Tool rail beside the conversation"], true, ["ניווט, חיפוש, ייצוא והנחיות שמורות, בשוליים הריקים שליד ההודעות.", "Navigation, search, export and saved prompts, in the empty margin next to the messages."]),
+  toggle("counter", "tools", ["מונה מילים ותווים בזמן הכתיבה", "Word and character count while typing"]),
+  toggle("draft", "tools", ["שחזור טיוטה", "Draft recovery"], true, ["אם הדף נסגר או נטען מחדש לפני השליחה, אפשר להחזיר את הטקסט. הטיוטה נשמרת רק בלשונית הזאת.", "If the page reloads before you send, the text can be brought back. Drafts stay in this tab only."]),
+  choice("doneAlert", "tools", ["הודעה כשהתשובה מוכנה", "Tell me when a reply is ready"], [["off", ["ללא", "Off"]], ["title", ["סימון בלשונית", "Mark the tab"]], ["sound", ["סימון וצליל", "Mark and sound"]]], "off", ["פועל רק כשנמצאים בלשונית אחרת או בחלון אחר.", "Only while you are in another tab or window."]),
   range("cRadius", "composer", ["עיגול פינות", "Corner radius"], 0, 36, 1, 24),
   range("cPad", "composer", ["ריווח פנימי", "Inner padding"], 4, 32, 1, 10),
   range("cSize", "composer", ["גודל הטקסט", "Text size"], 12, 24, 0.5, 14),
@@ -237,13 +284,19 @@ var SETTINGS = [
   choice("inputDir", "hebrew", ["כיוון תיבת הכתיבה", "Prompt box direction"], [["smart", ["חכם", "Smart"]], ["auto", ["לפי האות הראשונה", "First letter"]], ["rtl", ["ימין לשמאל", "RTL"]], ["ltr", ["שמאל לימין", "LTR"]], ["site", ["ללא שינוי", "Unchanged"]]], "smart"),
   choice("siteDir", "hebrew", ["כיוון הממשק של AI Studio", "AI Studio interface direction"], [SITE, ["rtl", ["ימין לשמאל", "RTL"]]], "site", ["מעביר את סרגלי הצד, התפריטים והחלונות לסדר עברי.", "Mirrors sidebars, menus and dialogs into right-to-left order."]),
   choice("siteLang", "hebrew", ["שפת הממשק של AI Studio", "AI Studio interface language"], [["site", ["אנגלית", "English"]], ["he", ["עברית", "Hebrew"]]], "site", ["מתרגם כפתורים, תפריטים ותוויות. תוכן השיחות אינו משתנה.", "Translates buttons, menus and labels. Conversation content is never touched."]),
-  choice("bgKind", "background", ["סוג הרקע", "Background type"], [["none", ["אחיד", "Solid"]], ["aurora", ["זוהר", "Aurora"]], ["dots", ["נקודות", "Dots"]], ["grid", ["רשת", "Grid"]], ["image", ["תמונה", "Image"]]], "none"),
+  choice("bgKind", "background", ["סוג הרקע", "Background type"], [["none", ["אחיד", "Solid"]], ["aurora", ["זוהר", "Aurora"]], ["dots", ["נקודות", "Dots"]], ["grid", ["רשת", "Grid"]], ["gradient", ["מעבר צבע", "Gradient"]], ["rings", ["אדוות", "Ripples"]], ["paper", ["דף מחברת", "Notebook"]], ["image", ["תמונה", "Image"]]], "none"),
   { id: "bgImage", cat: "background", type: "url", label: ["כתובת התמונה", "Image address"], def: "", when: (s) => s.bgKind === "image", help: ["כתובת מלאה שמתחילה ב-https.", "A full address starting with https."] },
   range("bgStrength", "background", ["עוצמה", "Strength"], 5, 100, 5, 40, "%"),
   toggle("glass", "background", ["סרגלים שקופים למחצה", "Translucent panels"], false, ["ניכר במיוחד יחד עם רקע זוהר או תמונה.", "Most visible with an aurora or image background."]),
   toggle("calm", "advanced", ["ביטול הנפשות", "Turn off animations"]),
   { id: "customCss", cat: "advanced", type: "css", label: ["CSS אישי", "Custom CSS"], def: "", help: ["נטען אחרון וגובר על כל שאר ההגדרות.", "Loaded last, so it overrides every other setting."] }
 ];
+function resolveMode(s, system, now = /* @__PURE__ */ new Date()) {
+  if (s.mode === "light" || s.mode === "dark") return s.mode;
+  if (s.mode !== "time") return system;
+  const a = s.dayStart ?? 7, b = s.dayEnd ?? 19, h2 = now.getHours();
+  return (a <= b ? h2 >= a && h2 < b : h2 >= a || h2 < b) ? "light" : "dark";
+}
 var settingById = Object.fromEntries(SETTINGS.map((d) => [d.id, d]));
 var clone = (v) => v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
 var DEFAULTS = Object.freeze(Object.fromEntries(SETTINGS.map((d) => [d.id, d.def])));
@@ -267,6 +320,10 @@ function sanitizeValue(id, v) {
       return v === null ? null : typeof v === "number" && Number.isFinite(v) ? Math.min(d.max, Math.max(d.min, v)) : void 0;
     case "choice":
       return d.options.some(([o]) => o === v) ? v : void 0;
+    case "text":
+      return typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, d.max) : void 0;
+    case "color":
+      return normalizeHex(v) || void 0;
     case "toggle":
       return typeof v === "boolean" ? v : void 0;
     case "set":
@@ -332,8 +389,9 @@ function normalizeState(raw) {
   });
   if (!profiles.length) profiles = [{ id: "main", name: prefs.lang === "en" ? "My design" : "העיצוב שלי", s: {} }];
   const active = profiles.some((p) => p.id === raw?.active) ? raw.active : profiles[0].id;
-  return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles };
+  return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles, snippets: cleanSnippets(raw?.snippets) };
 }
+var cleanSnippets = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x.text === "string" && x.text.trim()).slice(0, 300).map((x) => ({ id: typeof x.id === "string" && /^[\w-]{1,40}$/.test(x.id) ? x.id : uid(), name: cleanName(x.name, x.text.trim().split("\n")[0].slice(0, 40)), text: x.text.slice(0, 2e4) }));
 var Store = class {
   constructor(backend) {
     this.backend = backend;
@@ -413,6 +471,13 @@ var Store = class {
     this.state.active = u.active;
     this.touch("undo");
     return true;
+  }
+  get snippets() {
+    return this.state.snippets;
+  }
+  setSnippets(list) {
+    this.state.snippets = cleanSnippets(list);
+    this.touch("snippets");
   }
   setPref(k, v) {
     this.state.prefs[k] = v;
@@ -504,6 +569,17 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 var P = {
+  tools: "M4 6h10M4 12h16M4 18h7M18 4v4M14 16v4",
+  file: "M14 3H6v18h12V7l-4-4ZM14 3v4h4M12 11v6M9.500 14.500 12 17l2.500-2.500",
+  list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
+  bookmark: "M7 4h10v16l-5-4-5 4V4Z",
+  top: "M5 4h14M12 20V8M7 13l5-5 5 5",
+  bottom: "M5 20h14M12 4v12M7 11l5 5 5-5",
+  prev: "M7 14l5-5 5 5",
+  next: "M7 10l5 5 5-5",
+  command: "M5 7l5 5-5 5M12 18h7",
+  dice: "M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01",
+  share: "M9 12h7a4 4 0 0 0 0-8h-1M15 12H8a4 4 0 0 0 0 8h1",
   palette: "M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.700-1-1.500-1-3 0-1 .8-1.500 2-1.500h2.500A3.500 3.500 0 0 0 21 11c0-4.500-4-8-9-8ZM7.500 11.500h.01M10 7.500h.01M15 7.500h.01",
   drop: "M12 3s6.500 6.500 6.500 11.200A6.500 6.500 0 0 1 12 21a6.500 6.500 0 0 1-6.500-6.800C5.500 9.500 12 3 12 3Z",
   type: "M5 7V5h14v2M12 5v14M9 19h6",
@@ -588,6 +664,17 @@ var STR = {
     presetsNote: "מחליפים בלחיצה אחת את הצבעים, הגופנים, הצורה וההודעות.",
     applied: (n) => `המראה ״${n}״ הוחל`,
     allThemes: "כל ערכות הנושא",
+    grow: "ערכה מצבע אחד",
+    growNote: "בוחרים צבע אהוב, וממנו נבנית ערכה שלמה ונוחה לקריאה, לתצוגה הבהירה ולתצוגה הכהה.",
+    shuffle: "הפתעה",
+    arrows: "מעבר בין ההודעות שלי:",
+    share: "קוד עיצוב",
+    shareNote: "שורת טקסט אחת שמכילה את העיצוב, להעברה למחשב אחר או לחבר. CSS אישי אינו נכלל.",
+    codeCopy: "העתקת הקוד",
+    codePaste: "הדבקת קוד",
+    codeCopied: "קוד העיצוב הועתק",
+    copyFailed: "ההעתקה נכשלה",
+    badCode: "זה אינו קוד עיצוב תקין של StudioStyle.",
     editing: "צבעים לתצוגה",
     light: "בהירה",
     dark: "כהה",
@@ -612,10 +699,10 @@ var STR = {
     removed: (n) => `הפרופיל ״${n}״ נמחק`,
     active: "בשימוש",
     exportOne: "ייצוא הפרופיל",
-    exportAll: "ייצוא כל הפרופילים",
+    exportAll: "ייצוא הכול",
     import: "ייבוא מקובץ",
     io: "ייבוא וייצוא",
-    ioNote: "הקבצים מתאימים גם לתוסף וגם לסקריפט.",
+    ioNote: "הקבצים מתאימים גם לתוסף וגם לסקריפט. ייצוא כל הפרופילים כולל גם את ההנחיות השמורות.",
     switched: (n) => `פרופיל ״${n}״`,
     resetProfile: "איפוס הפרופיל כולו",
     imported: (n) => n === 1 ? "פרופיל אחד יובא" : n === 2 ? "שני פרופילים יובאו" : `${n} פרופילים יובאו`,
@@ -687,6 +774,17 @@ var STR = {
     presetsNote: "Change colors, fonts, shape and messages in one click.",
     applied: (n) => `“${n}” applied`,
     allThemes: "All themes",
+    grow: "Theme from one color",
+    growNote: "Pick a color you like and get a complete, readable theme for light and dark.",
+    shuffle: "Surprise me",
+    arrows: "Move between my messages:",
+    share: "Design code",
+    shareNote: "One line of text that holds the design, for another computer or a friend. Custom CSS is not included.",
+    codeCopy: "Copy code",
+    codePaste: "Paste code",
+    codeCopied: "Design code copied",
+    copyFailed: "Copying failed",
+    badCode: "This is not a valid StudioStyle design code.",
     editing: "Colors for",
     light: "light",
     dark: "dark",
@@ -711,10 +809,10 @@ var STR = {
     removed: (n) => `“${n}” deleted`,
     active: "In use",
     exportOne: "Export profile",
-    exportAll: "Export all profiles",
+    exportAll: "Export everything",
     import: "Import from file",
     io: "Import and export",
-    ioNote: "Files work in both the extension and the userscript.",
+    ioNote: "Files work in both the extension and the userscript. Exporting all profiles includes saved prompts.",
     switched: (n) => `Profile “${n}”`,
     resetProfile: "Reset entire profile",
     imported: (n) => n === 1 ? "1 profile imported" : `${n} profiles imported`,
@@ -856,6 +954,9 @@ h4+.note{margin-bottom:10px}
 .theme span{display:block;padding:5px 2px 0;font-size:14px;line-height:1.3}
 .theme[aria-checked=true] .art{outline:2.5px solid var(--accent);outline-offset:2px}
 .theme[aria-checked=true] span{font-weight:600}
+.grow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.grow input[type=color]{width:46px;height:38px;padding:0;border:1px solid var(--border-strong);border-radius:11px;background:none;cursor:pointer}.grow input::-webkit-color-swatch-wrapper{padding:4px}.grow input::-webkit-color-swatch{border:0;border-radius:7px}
+.sd{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border-strong)}.sd[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}.grow .btn{margin-inline-start:auto}
+.stack{display:grid;gap:8px;margin-bottom:10px}.stack .btn{justify-content:flex-start}
 .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .font{padding:9px 12px;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface);text-align:start;line-height:1.35}
 .font b{display:block;font-weight:400;font-size:18px}
@@ -917,7 +1018,7 @@ var themeVars = (p) => ({ "--bg": p.bg, "--sidebar": p.sidebar, "--surface": p.s
 
 // src/entry/popup.js
 var EXTRA = `body{margin:0;width:340px}.root{position:static;pointer-events:auto;background:var(--bg);padding:16px}.root header{padding:0 0 14px}
-.sws{display:grid;grid-template-columns:repeat(7,1fr);gap:9px;margin:8px 0 4px}.dot{height:34px;border-radius:10px;border:1px solid var(--border-strong)}.dot[aria-checked=true]{outline:2.5px solid var(--accent);outline-offset:2px}
+.sws{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:8px 0 4px}.dot{height:30px;border-radius:10px;border:1px solid var(--border-strong)}.dot[aria-checked=true]{outline:2.5px solid var(--accent);outline-offset:2px}
 .btn.main{width:100%;margin-top:14px}.row{padding:11px 0}`;
 document.head.append(h("style", {}, CSS_TEXT + EXTRA));
 var store = await new Store(chromeBackend).load();
@@ -934,8 +1035,8 @@ async function openPanel() {
 }
 function render() {
   const s = store.settings, li = store.prefs.lang === "he" ? 0 : 1, t = STR[store.prefs.lang];
-  const mode = s.mode === "light" || s.mode === "dark" ? s.mode : dark.matches ? "dark" : "light";
-  const p = palette(s.theme === "none" ? "studio" : s.theme, mode, s.colors[mode]);
+  const mode = resolveMode(s, dark.matches ? "dark" : "light");
+  const p = paletteFor(s, mode);
   document.documentElement.lang = store.prefs.lang;
   document.title = t.title;
   const focus = document.activeElement?.dataset?.k;

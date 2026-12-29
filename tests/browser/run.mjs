@@ -1,5 +1,6 @@
 // End-to-end checks, run against the built extension and the built userscript.
-//   node tests/browser/run.mjs [extension|userscript|popup|live]
+//   node tests/browser/run.mjs [extension|userscript|popup|live] [name filter | i/n]
+// `1/3` runs every third test, so the suite can be split over parallel processes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFixture, URL_ } from './fixture.mjs';
@@ -29,8 +30,9 @@ function suite(edition) {
         passed++; console.log(`  ok    ${edition}: ${name}`);
       } catch (e) { failed++; console.log(`  FAIL  ${edition}: ${name}\n        ${String(e.message).slice(0, 700).replaceAll('\n', '\n        ')}`); } finally { await c.close(); }
     };
-    const queue = tests.filter(([n]) => n.includes(process.argv[3] || ''));
-    await Promise.all([1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+    const arg = process.argv[3] || '', part = arg.match(/^(\d+)\/(\d+)$/);
+    const queue = tests.filter(([n], i) => (part ? i % part[2] === part[1] - 1 : n.includes(arg)));
+    await Promise.all([1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
   };
   return { test, run };
 }
@@ -39,6 +41,8 @@ const helpers = (page) => {
   const ui = (sel) => page.locator(`studio-style ${sel}`);
   return {
     ui,
+    tk: (key) => page.locator(`ss-tools [data-k="${key}"]`),
+    tool: (sel) => page.locator(`ss-tools ${sel}`),
     k: (key) => ui(`[data-k="${key}"]`),
     css: (sel, prop) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop),
     text: (sel) => page.locator(sel).first().evaluate((e) => e.textContent.trim()),
@@ -50,7 +54,21 @@ const helpers = (page) => {
     noOverflow: () => page.evaluate(() => { const r = document.querySelector('studio-style').shadowRoot, p = r.querySelector('.panel'), b = p.getBoundingClientRect(); const bad = [...p.querySelectorAll('main *, header *, footer *, .bar *')].filter((e) => { const x = e.getBoundingClientRect(); return x.width && (x.left < b.left - 1 || x.right > b.right + 1); }).map((e) => `${e.localName}.${e.className} ${e.textContent.slice(0, 30)}`); return { page: document.documentElement.scrollWidth <= innerWidth, main: r.querySelector('main').scrollWidth <= r.querySelector('main').clientWidth + 1, inView: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1, bad: bad.slice(0, 4) }; }),
   };
 };
-const CATS = ['themes', 'colors', 'type', 'shape', 'messages', 'composer', 'code', 'layout', 'hide', 'hebrew', 'background', 'profiles', 'advanced'];
+const CATS = ['themes', 'colors', 'comfort', 'type', 'shape', 'messages', 'composer', 'tools', 'code', 'layout', 'hide', 'hebrew', 'background', 'profiles', 'advanced'];
+/** A longer conversation; `lazy` leaves early messages empty until they are scrolled into view, as the site does. */
+const addTurns = (page, lazy = false) => page.evaluate((lazy) => {
+  const list = [...document.querySelectorAll('ms-chat-turn')], box = list[0].parentElement, [u0, m0] = [list.find((x) => x.querySelector('.user')), list.find((x) => x.querySelector('.model'))];
+  for (let i = 1; i <= 5; i++) for (const src of [u0, m0]) {
+    const t = src.cloneNode(true), c = t.querySelector('.turn-content'), me = src === u0;
+    t.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id')); t.id = me ? `q${i}` : `r${i}`;
+    const w = c.querySelector('ms-cmark-node') || c.querySelector('.cmark-node, .user-chunk'); w.replaceChildren();
+    const add = (tag, ...k) => { const e = document.createElement(tag); e.append(...k); w.append(e); };
+    const b = document.createElement('strong'); b.textContent = 'מודגש';
+    if (me) add('p', `שאלה ${i} שלי`); else { add('h3', 'כותרת בתשובה'); add('p', 'טקסט ', b, ` באמצע ${i}`); for (let k = 0; k < 12; k++) add('p', `פסקה ${k} של תשובה ארוכה מספיק כדי שיהיה מה לגלול.`); }
+    if (lazy) { const kids = [...c.childNodes]; t.style.minHeight = '300px'; c.replaceChildren(); new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => c.append(...kids), 60); } }).observe(t); }
+    box.append(t);
+  }
+}, lazy).then(() => page.waitForTimeout(600));
 const good = { page: true, main: true, inView: true, bad: [] };
 
 function common(edition) {
@@ -297,6 +315,93 @@ function common(edition) {
     assert.equal(await page.locator('ms-navbar-v2').isVisible(), true);
   });
 
+  test('tools: outline, search across formatting, jumping, and no change to the page’s own DOM', { s: HE }, async (u, page) => {
+    await addTurns(page);
+    const before = await page.evaluate(() => document.querySelector('ms-app').outerHTML.length);
+    await page.keyboard.press('Alt+Shift+KeyO');
+    await u.tool('.pop').waitFor();
+    assert.ok(await u.tool('.it.me').count() >= 6, 'my messages are listed');
+    assert.equal(await u.tool('.it.sub').first().textContent(), 'כותרת בתשובה');
+    await u.tool('.it.me').filter({ hasText: 'שאלה 3' }).click(); await page.waitForTimeout(1300);
+    const at = await page.locator('#q3').evaluate((e) => e.getBoundingClientRect().top - e.closest('ms-autoscroll-container').getBoundingClientRect().top);
+    assert.ok(at > 40 && at < 120, `landed at ${at}`);
+    await u.tk('find').fill('מודגש באמצע'); await page.waitForTimeout(200);
+    assert.match(await u.tool('.pop [role=status]').textContent(), /5 תוצאות/);
+    await u.tk('find').press('Enter'); await page.waitForTimeout(900);
+    const seen = await page.evaluate(() => [...CSS.highlights.get('ss-found')].map((r) => [r.toString(), r.getBoundingClientRect().top > 0 && r.getBoundingClientRect().bottom < innerHeight])[0]);
+    assert.deepEqual(seen, ['מודגש באמצע', true]);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    assert.equal(await u.tool('.pop').count(), 0); assert.equal(await page.evaluate(() => CSS.highlights.has('ss-find')), false);
+    assert.equal(await page.evaluate(() => document.querySelector('ms-app').outerHTML.length), before);
+    await page.keyboard.press('Alt+Shift+ArrowUp'); await page.waitForTimeout(200);
+  });
+
+  test('tools: export includes messages the site had not rendered, as Markdown and as a page', { s: HE }, async (u, page, c) => {
+    await addTurns(page, true);
+    await c.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://aistudio.google.com' });
+    await u.tk('t-export').click(); await u.tk('x-copy').click();
+    await u.tool('.pop [role=status]').filter({ hasText: 'הושלם' }).waitFor({ timeout: 15000 });
+    const md = await page.evaluate(() => navigator.clipboard.readText());
+    for (const x of ['# סביבת ניסוי', '## אני\n\nReact היא ספרייה טובה?', '- Components – ', '```python\ndef add(a, b):\n    # חיבור שני מספרים\n', '| תכונה | ערך |\n| --- | --- |\n| גרסה | 19 |', '### כותרת בתשובה', 'טקסט **מודגש** באמצע 5', 'שאלה 1', 'שאלה 5']) assert.ok(md.includes(x), `missing ${JSON.stringify(x)} in\n${md.slice(0, 900)}`);
+    const [d] = await Promise.all([page.waitForEvent('download'), u.tk('x-html').click()]);
+    const html = readFileSync(await d.path(), 'utf8');
+    assert.match(d.suggestedFilename(), /\.html$/); assert.match(html, /<html lang="he" dir="rtl">/); assert.match(html, /<pre dir="ltr"><code>def add/); assert.doesNotMatch(html, /<script|onclick|class="ng/);
+  });
+
+  test('tools: saved prompts, fields to fill, insertion the site notices, and undo of a deletion', { s: HE }, async (u, page) => {
+    await page.evaluate(() => { window.typed = 0; document.querySelector('ms-prompt-box textarea').addEventListener('input', () => window.typed++); });
+    await page.keyboard.press('Alt+Shift+KeyU'); await u.tk('s-samples').click(); await page.waitForTimeout(150);
+    assert.equal(await u.tool('.snip').count(), 5);
+    await u.tool('.snip .it').filter({ hasText: 'הסבר פשוט' }).click(); await u.tk('f-נושא').fill('חשבון שברים'); await u.tk('f-go').click(); await page.waitForTimeout(100);
+    const v = () => page.locator('ms-prompt-box textarea').first().inputValue();
+    assert.match(await v(), /הנושא חשבון שברים במילים פשוטות/); assert.ok(await page.evaluate(() => window.typed) > 0);
+    await page.keyboard.press('Alt+Shift+KeyU'); await u.tk('s-keep').click(); await u.tk('e-name').fill('שלי'); await u.tk('e-save').click(); await page.waitForTimeout(150);
+    assert.equal(await u.tool('.snip').count(), 6);
+    await u.tool('.snip').last().locator('.ib').last().click(); await page.waitForTimeout(150); assert.equal(await u.tool('.snip').count(), 5);
+    await u.ui('.toast button').click(); await page.waitForTimeout(150); assert.equal(await u.tool('.snip').count(), 6);
+    await u.saved(); await page.reload(); await page.waitForTimeout(700); await page.keyboard.press('Alt+Shift+KeyU'); assert.equal(await u.tool('.snip').count(), 6);
+  });
+
+  test('command palette: runs commands by keyboard in both languages, and hands focus back', { s: HE }, async (u, page) => {
+    const box = page.locator('ms-prompt-box textarea').first(); await box.focus();
+    await page.keyboard.press('Alt+Shift+KeyK'); await page.keyboard.type('ייצוא'); await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.localName), 'textarea');
+    await page.keyboard.press('Alt+Shift+KeyK'); await page.keyboard.type('כהה'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.ssMode), 'dark');
+    await page.keyboard.press('Alt+Shift+KeyK'); await page.keyboard.type('גופן קוד'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    assert.equal(await u.k('cat-code').getAttribute('aria-selected'), 'true');
+  });
+
+  test('draft recovery, writing counter and “reply ready” mark', { s: { ...HE, counter: true, doneAlert: 'title' } }, async (u, page) => {
+    const box = page.locator('ms-prompt-box textarea').first();
+    await box.fill('טיוטה חשובה שלא נשלחה'); assert.match(await u.tool('.count').textContent(), /מילים: 4 · תווים: 21/);
+    await page.waitForTimeout(600); await page.reload(); await u.ui('.toast button').click(); assert.equal(await box.inputValue(), 'טיוטה חשובה שלא נשלחה');
+    // Sending clears the draft, and a finished reply marks a hidden tab.
+    await page.evaluate(() => { document.title = 'שיחה'; Object.defineProperty(document, 'hidden', { get: () => window.away, configurable: true }); window.away = true; const r = document.createElement('ms-run-button'), i = document.createElement('span'); i.className = 'spin'; r.id = 'rb'; r.append(i); document.querySelector('ms-app').append(r); });
+    await page.waitForTimeout(700); assert.equal(await page.evaluate(() => sessionStorage.getItem('studiostyle-draft')), null);
+    if (edition === 'userscript') { // the extension reads its own world's `document.hidden`, which a page cannot fake
+      await page.evaluate(() => document.querySelector('#rb .spin').remove()); await page.waitForTimeout(700); assert.equal(await page.title(), '✓ התשובה מוכנה');
+      await page.evaluate(() => { window.away = false; document.dispatchEvent(new Event('visibilitychange')); }); assert.equal(await page.title(), 'שיחה');
+    }
+  });
+
+  test('new looks: theme from one color, tint, names, ruled page, design code', { s: HE }, async (u, page, c) => {
+    await c.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://aistudio.google.com' });
+    const token = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--v4-button-container-cta').trim());
+    await u.open('themes'); await u.k('sd-#0c7a57').click(); await page.waitForTimeout(150); assert.equal(await token(), '#0c7a57');
+    await u.k('shuffle').click(); await page.waitForTimeout(150); assert.notEqual(await token(), '#0c7a57');
+    await u.k('undo').click(); await page.waitForTimeout(150); assert.equal(await token(), '#0c7a57');
+    await u.k('cat-comfort').click(); await u.k('warmth').fill('50'); await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement, '::after').mixBlendMode), 'multiply');
+    await u.k('cat-messages').click(); await u.k('nameModel').pressSequentially('העוזר "שלי"'); await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.chat-turn-container.model .author-label'), '::before').content), '"העוזר \\"שלי\\""');
+    await u.k('cat-background').click(); await u.k('bgKind-paper').click();
+    await u.k('cat-profiles').click(); await u.k('code-copy').click(); await page.waitForTimeout(150);
+    const code = await page.evaluate(() => navigator.clipboard.readText()); assert.match(code, /^SS1-[\w-]+$/);
+    await u.ui('.prof').first().waitFor(); await u.k('code-paste').click(); await u.ui('.modal .input').fill(code); await u.ui('.modal .btn.main').click(); await page.waitForTimeout(200);
+    assert.equal(await u.ui('.prof').count(), 2); assert.equal(await token(), '#0c7a57');
+  });
+
   test('survives the app rebuilding its head and body classes', { s: { theme: 'ocean' } }, async (u, page) => {
     await page.evaluate(() => { document.getElementById('studiostyle-css').remove(); document.documentElement.removeAttribute('data-studiostyle'); document.querySelector('studio-style').remove(); const s = document.createElement('style'); s.textContent = '.x{}'; document.head.append(s); document.body.className = 'dark-theme'; });
     await page.waitForTimeout(250);
@@ -336,6 +441,12 @@ async function live(edition) {
     const p = await c.context.newPage(); const errs = []; p.on('pageerror', (e) => /studiostyle/i.test(e.stack || '') && errs.push(e.message));
     await p.goto('https://aistudio.google.com/welcome', { waitUntil: 'domcontentloaded', timeout: 40000 }); await p.waitForTimeout(3000);
     assert.equal(await p.evaluate(() => document.documentElement.dataset.studiostyle), 'on');
+    assert.equal(await p.evaluate(() => [...document.querySelectorAll('link')].some((l) => l.disabled) && !!document.querySelector('style[data-ss-mirror]')), true, 'the real main stylesheet is mirrored');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('app-root')).direction), 'rtl');
+    const words = await p.evaluate(() => { const he = [], en = []; const w = document.createTreeWalker(document.body, 4); for (let n; (n = w.nextNode());) { const e = n.parentElement, x = n.data.trim(); if (x.length > 2 && !e.closest('style,script,noscript,.material-symbols-outlined,mat-icon') && e.checkVisibility()) (/[א-ת]/.test(x) ? he : /[A-Za-z]{3}/.test(x) ? en : []).push(x); } return { he, en }; });
+    if (edition === 'userscript') console.log(`        Hebrew texts: ${words.he.length}, still English: ${JSON.stringify(words.en.slice(0, 40))}`);
+    await p.screenshot({ path: new URL(`./out/live-page-${edition}.png`, import.meta.url).pathname });
     await p.keyboard.press('Alt+Shift+KeyS'); await p.locator('studio-style .panel').waitFor({ timeout: 5000 });
     assert.equal(await p.locator('studio-style .root').evaluate((e) => getComputedStyle(e).direction), 'rtl');
     await p.waitForTimeout(500); await p.screenshot({ path: new URL(`./out/live-${edition}.png`, import.meta.url).pathname });
@@ -345,7 +456,7 @@ async function live(edition) {
 }
 
 const what = process.argv[2];
-const jobs = { extension: common('extension'), userscript: common('userscript'), popup, live: async () => { await live('extension'); await live('userscript'); } };
+const jobs = { extension: common('extension'), userscript: common('userscript'), popup, live: () => Promise.all([live('extension'), live('userscript')]) };
 for (const k of what ? [what] : Object.keys(jobs)) await jobs[k]();
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3,13 +3,13 @@ import { STR } from './strings.js';
 import { CSS_TEXT, themeVars } from './styles.js';
 import { preview } from './preview.js';
 import { CATEGORIES, SETTINGS, PRESETS, DEFAULTS, isDefault, sanitizeSettings } from '../core/schema.js';
-import { THEMES, COLOR_KEYS, palette } from '../core/themes.js';
+import { THEMES, COLOR_KEYS, palette, paletteFor, hsl } from '../core/themes.js';
 import { HIDEABLE, HIDE_GROUPS } from '../core/site.js';
 import { FONTS } from '../core/fonts.js';
 import { contrast, normalizeHex } from '../core/color.js';
 import { diagnose } from '../core/engine.js';
 import { pick } from '../core/picker.js';
-import { parseImport, serialize } from '../core/store.js';
+import { parseImport, serialize, toCode, fromCode } from '../core/store.js';
 
 /**
  * Settings window and edge tab, isolated in a shadow root.
@@ -52,7 +52,9 @@ export class Panel {
   hotkey(e) {
     // `code` rather than `key`, so shortcuts work with a Hebrew keyboard layout too.
     if (!this.store.prefs.shortcuts || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-    const act = { KeyS: () => this.toggle(), KeyP: () => this.nextProfile(), KeyF: () => this.store.set('focus', !this.store.settings.focus) }[e.code];
+    const act = { KeyS: () => this.toggle(), KeyP: () => this.nextProfile(), KeyF: () => this.store.set('focus', !this.store.settings.focus), KeyK: () => this.tools?.palette(), KeyO: () => this.tools?.toggle('find'), KeyU: () => this.tools?.toggle('snippets'), ArrowUp: () => this.tools?.turn(-1), ArrowDown: () => this.tools?.turn(1) }[e.code];
+    // Alt+Shift+arrows select text while typing; leave that alone.
+    if (e.code.startsWith('Arrow') && e.composedPath()[0]?.matches?.('input,textarea,[contenteditable]') && e.composedPath()[0].value) return;
     if (act) { e.preventDefault(); e.stopPropagation(); act(); }
   }
   nextProfile() { this.toast(this.t.switched(this.store.cycle().name)); }
@@ -67,8 +69,9 @@ export class Panel {
   }
 
   // ---- shell --------------------------------------------------------------
-  pal(mode = this.engine.mode) { const s = this.store.settings; return palette(s.theme === 'none' ? 'studio' : s.theme, mode, s.colors[mode]); }
+  pal(mode = this.engine.mode) { return paletteFor(this.store.settings, mode); }
   paint() {
+    this.tools?.paint();
     const p = this.pal();
     for (const [k, v] of Object.entries(themeVars(p))) this.root.style.setProperty(k, v);
     this.root.style.colorScheme = p.mode;
@@ -170,9 +173,9 @@ export class Panel {
     }
     const [id, name] = CATEGORIES.find((c) => c[0] === this.cat);
     const ids = SETTINGS.filter((d) => d.cat === id).map((d) => d.id);
-    const custom = { themes: () => this.themes(), colors: () => this.colors(), hide: () => this.hide(), profiles: () => this.profiles(), advanced: () => this.advanced() }[id];
+    const custom = { themes: () => this.themes(), colors: () => this.colors(), hide: () => this.hide(), profiles: () => this.profiles(), advanced: () => this.advanced(), tools: () => this.toolsPage() }[id];
     const changed = ids.some((i) => i in this.store.profile.s);
-    const showPv = !['hide', 'profiles', 'advanced'].includes(id);
+    const showPv = !['hide', 'profiles', 'advanced', 'tools'].includes(id);
     main.replaceChildren(...[
       h('div', { class: 'head' }, h('h3', {}, this.l(name)), changed && h('button', { class: 'link', 'data-k': 'reset-cat', onclick: () => this.store.reset(ids) }, this.t.resetCat)),
       showPv && preview(this),
@@ -192,7 +195,7 @@ export class Panel {
 
   control(d, search) {
     const v = this.store.settings[d.id];
-    if (search && !['range', 'choice', 'toggle'].includes(d.type) || (search && d.ui === 'themes')) {
+    if (search && !['range', 'choice', 'toggle', 'text'].includes(d.type) || (search && d.ui === 'themes')) {
       return h('div', { class: 'row' }, h('div', { class: 'top' }, h('span', { class: 'lbl' }, this.l(d.label)), h('button', { class: 'btn', onclick: () => this.go(d.cat) }, this.l(CATEGORIES.find((c) => c[0] === d.cat)[1]))));
     }
     const id = `c-${d.id}`;
@@ -206,6 +209,7 @@ export class Panel {
     if (d.ui === 'select') return row(label, h('select', { 'aria-labelledby': `${id}-l`, 'data-k': d.id, onchange: (e) => this.store.set(d.id, e.target.value) }, d.options.map(([o, n]) => h('option', { value: o, selected: o === v }, this.l(n)))));
     if (d.ui === 'fonts') return row(label, this.fonts(d, v, id));
     if (d.type === 'choice') return row(label, this.radios(`${id}-l`, d.options, v, d.id));
+    if (d.type === 'text') return row(label, h('input', { class: 'input', style: { marginTop: '8px' }, dir: 'auto', maxlength: d.max, 'aria-labelledby': `${id}-l`, placeholder: this.t.def, value: v, 'data-k': d.id, oninput: (e) => this.setLive(d.id, e.target.value) }));
     if (d.type === 'url') return row(label, h('input', { class: 'input ltr', type: 'url', style: { marginTop: '8px' }, 'aria-labelledby': `${id}-l`, placeholder: 'https://', value: v, 'data-k': d.id, oninput: (e) => { const ok = this.setLive(d.id, e.target.value.trim()); e.target.setAttribute('aria-invalid', String(!ok)); e.target.style.borderColor = ok ? '' : '#e5484d'; } }));
     if (d.type === 'css') {
       let timer;
@@ -233,7 +237,7 @@ export class Panel {
 
   range(d, v, label, id, clear, note) {
     const cur = v ?? d.base;
-    const fmt = (x) => (d.unit === '%' ? `${x}%` : d.unit === '×' ? `${x}` : `${x}px`);
+    const fmt = (x) => (d.unit === '%' ? `${x}%` : d.unit === '×' ? `${x}` : d.unit === 'h' ? `${String(x).padStart(2, '0')}:00` : `${x}px`);
     const out = h('output', { class: v == null ? '' : 'ltr' }, v == null ? this.t.def : fmt(v));
     const slider = h('input', { type: 'range', min: d.min, max: d.max, step: d.step, 'aria-labelledby': `${id}-l`, 'aria-valuetext': fmt(cur), 'data-k': d.id });
     slider.value = cur;
@@ -269,7 +273,7 @@ export class Panel {
     const byId = (id) => SETTINGS.find((d) => d.id === id);
     const art = (id) => {
       if (id === 'none') return h('div', { class: 'art', style: { background: mode === 'dark' ? '#191919' : '#fcfcfc' } }, h('i', { style: { background: mode === 'dark' ? '#262626' : '#f0f0f0' } }), h('div', {}, h('i', { style: { background: mode === 'dark' ? '#d4d4d4' : '#1c1c1c', width: '70%' } }), h('i', { style: { background: '#1a73e8', width: '40%' } })));
-      const p = palette(id, mode);
+      const p = id === 'own' ? paletteFor({ ...s, theme: 'own', colors: {} }, mode) : palette(id, mode);
       return h('div', { class: 'art', style: { background: p.bg } }, h('i', { style: { background: p.sidebar, borderInlineEnd: `1px solid ${p.border}` } }), h('div', {}, h('i', { style: { background: p.userBg, width: '62%', justifySelf: 'end', height: '13px' } }), h('i', { style: { background: p.text, width: '78%', height: '5px', opacity: '.75' } }), h('i', { style: { background: p.accent, width: '34%' } })));
     };
     return [
@@ -279,14 +283,37 @@ export class Panel {
         const p = palette(x.s.theme, mode);
         return h('button', { class: 'preset', 'data-k': `preset-${x.id}`, onclick: () => this.preset(x) }, h('i', { style: { background: `linear-gradient(${p.accent} 0 34%,${p.userBg} 34% 60%,${p.bg} 60%)` } }), h('b', {}, this.l(x.name)), h('small', {}, this.l(x.note)));
       })),
+      h('h4', {}, t.grow), h('p', { class: 'note' }, t.growNote),
+      this.grower(),
+      s.theme === 'own' && this.control(byId('seedTone')),
       h('h4', { id: 'c-theme-l', style: { marginBottom: '10px' } }, t.allThemes),
       this.radios('c-theme-l', byId('theme').options, s.theme, 'theme', 'theme', 'themes', (o, n) => [art(o), h('span', {}, this.l(n))]),
     ];
   }
+  grower() {
+    const { t, store } = this, s = store.settings;
+    const use = (c, live) => { const v = normalizeHex(c); if (!v) return; if (live) this.live = true; store.patch({ seed: v, theme: 'own' }); if (store.profile.s.seed && v === DEFAULTS.seed) store.reset(['seed']); this.live = false; };
+    const swatch = h('input', { type: 'color', 'aria-label': t.grow, 'data-k': 'seed' });
+    swatch.value = s.seed;
+    swatch.addEventListener('input', () => use(swatch.value, true));
+    swatch.addEventListener('change', () => this.render());
+    return h('div', { class: 'grow' }, swatch, ['#0a7a98', '#0c7a57', '#a25a14', '#b0213f', '#7443c0', '#2f5fd0'].map((c) => h('button', { class: 'sd', style: { background: c }, 'aria-label': `${t.grow}: ${c}`, 'aria-pressed': String(s.theme === 'own' && s.seed === c), 'data-k': `sd-${c}`, onclick: () => use(c) })), h('button', { class: 'btn', 'data-k': 'shuffle', onclick: () => this.shuffle() }, icon('dice', { size: 18 }), t.shuffle));
+  }
+  /** A random colour in a range that always gives a pleasant, readable theme. */
+  shuffle() {
+    const r = Math.random;
+    this.store.patch({ theme: 'own', seed: hsl(r() * 360, 0.45 + r() * 0.35, 0.36 + r() * 0.12), seedTone: ['calm', 'soft', 'vivid'][Math.floor(r() * 3)] });
+  }
+  toolsPage() {
+    const { t, tools } = this, T = tools.t, go = (f) => () => { this.close(); f(); };
+    const b = (k, ic, label, run, kb) => h('button', { class: 'btn', 'data-k': k, onclick: go(run) }, icon(ic, { size: 18, flip: ic === 'list' }), h('span', { style: { flex: '1', textAlign: 'start' } }, label), kb && h('kbd', {}, kb));
+    return [h('div', { class: 'stack' }, b('o-pal', 'command', T.palette, () => tools.palette(), 'Alt+Shift+K'), b('o-find', 'list', T.find, () => tools.show('find'), 'Alt+Shift+O'), b('o-snip', 'bookmark', T.snippets, () => tools.show('snippets'), 'Alt+Shift+U'), b('o-exp', 'file', T.export, () => tools.show('export'))),
+      h('p', { class: 'note' }, t.arrows, ' ', h('span', { class: 'ltr' }, 'Alt+Shift+↑ / ↓')), ...SETTINGS.filter((d) => d.cat === 'tools').map((d) => this.control(d))];
+  }
   preset(x) {
     // A preset is a whole look: keep only choices that are about language and content, not style.
     const keep = {};
-    for (const k of ['mode', 'siteDir', 'siteLang', 'msgDir', 'inputDir', 'customCss', 'customHide', 'navSide', 'runSide']) if (k in this.store.profile.s) keep[k] = this.store.profile.s[k];
+    for (const k of ['mode', 'siteDir', 'siteLang', 'msgDir', 'inputDir', 'customCss', 'customHide', 'navSide', 'runSide', 'nameMe', 'nameModel', 'rail', 'counter', 'draft', 'doneAlert', 'userMax', 'dayStart', 'dayEnd']) if (k in this.store.profile.s) keep[k] = this.store.profile.s[k];
     this.store.replace({ ...keep, ...x.s });
     this.toast(this.t.applied(this.l(x.name)), this.t.undo, () => this.store.undo());
   }
@@ -351,15 +378,18 @@ export class Panel {
         this.ib('copy', `${t.duplicate}: ${p.name}`, () => store.add(t.copyOf(p.name), p.s)),
         this.ib('trash', `${t.remove}: ${p.name}`, () => { if (store.remove(p.id)) this.toast(t.removed(p.name), t.undo, () => store.undo()); }, { disabled: profiles.length < 2 }))),
       h('div', { class: 'btns' }, h('button', { class: 'btn main', onclick: () => this.ask(t.newProfile, '', (n) => store.add(n)) }, icon('plus', { size: 18 }), t.newProfile), h('button', { class: 'btn', onclick: () => store.replace({}) }, t.resetProfile)),
+      h('h4', {}, t.share), h('p', { class: 'note' }, t.shareNote),
+      h('div', { class: 'btns' }, h('button', { class: 'btn', 'data-k': 'code-copy', onclick: () => navigator.clipboard.writeText(toCode(store.profile)).then(() => this.toast(t.codeCopied), () => this.toast(t.copyFailed)) }, icon('share', { size: 18 }), t.codeCopy),
+        h('button', { class: 'btn', 'data-k': 'code-paste', onclick: () => this.ask(t.codePaste, '', (v) => { try { const p = fromCode(v); store.add(p.name, p.s); this.toast(t.imported(1)); } catch { this.toast(t.badCode); } }, 'SS1-…', 20000) }, icon('up', { size: 18 }), t.codePaste)),
       h('h4', {}, t.io), h('p', { class: 'note' }, t.ioNote), file,
       h('div', { class: 'btns' },
         h('button', { class: 'btn', onclick: () => file.click() }, icon('up', { size: 18 }), t.import),
         h('button', { class: 'btn', onclick: () => this.download([store.profile], store.profile.name) }, icon('down', { size: 18 }), t.exportOne),
-        profiles.length > 1 && h('button', { class: 'btn', onclick: () => this.download(profiles, 'studiostyle-profiles') }, icon('down', { size: 18 }), t.exportAll)),
+        (profiles.length > 1 || store.snippets.length > 0) && h('button', { class: 'btn', onclick: () => this.download(profiles, 'studiostyle-profiles', store.snippets) }, icon('down', { size: 18 }), t.exportAll)),
     ];
   }
-  download(profiles, name) {
-    const url = URL.createObjectURL(new Blob([serialize(profiles)], { type: 'application/json' }));
+  download(profiles, name, snippets) {
+    const url = URL.createObjectURL(new Blob([serialize(profiles, snippets)], { type: 'application/json' }));
     const a = h('a', { href: url, download: `${name.replace(/[\\/:*?"<>|]+/g, '-')}.studiostyle.json` });
     this.root.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -368,7 +398,7 @@ export class Panel {
     const { t, store } = this;
     let r;
     try { r = parseImport(text); } catch (e) { return this.toast(e.message === 'newer' ? t.newerFile : t.badFile); }
-    const go = (css) => { this.closeModal(); for (const p of r.profiles) { const s = { ...p.s }; if (!css) delete s.customCss; store.add(p.name, s); } this.toast(t.imported(r.profiles.length)); };
+    const go = (css) => { this.closeModal(); for (const p of r.profiles) { const s = { ...p.s }; if (!css) delete s.customCss; store.add(p.name, s); } const have = new Set(store.snippets.map((x) => x.text)), fresh = r.snippets.filter((x) => !have.has(x.text)); if (fresh.length) store.setSnippets([...store.snippets, ...fresh]); this.toast(t.imported(r.profiles.length)); };
     if (!r.hasCss) return go(false);
     this.showModal(h('h3', {}, t.import), h('p', { class: 'note' }, t.cssAsk), h('div', { class: 'btns' }, h('button', { class: 'btn main', onclick: () => go(false) }, t.noCss), h('button', { class: 'btn', onclick: () => go(true) }, t.withCss), h('button', { class: 'btn', onclick: () => this.closeModal() }, t.cancel)));
   }
@@ -381,7 +411,7 @@ export class Panel {
     return [
       line('enabled', t.enable), ...SETTINGS.filter((x) => x.cat === 'advanced').map((x) => this.control(x)),
       h('h4', {}, t.general), line('launcher', t.launcher, t.launcherNote), line('shortcuts', t.shortcuts),
-      h('div', {}, [['Alt+Shift+S', t.scOpen], ['Alt+Shift+P', t.scProfile], ['Alt+Shift+F', t.scFocus]].map(([k, n]) => h('div', { class: 'line' }, h('span', { class: 'lbl' }, n), h('kbd', {}, k)))),
+      h('div', {}, [['Alt+Shift+S', t.scOpen], ['Alt+Shift+P', t.scProfile], ['Alt+Shift+F', t.scFocus], ['Alt+Shift+K', this.tools.t.palette], ['Alt+Shift+O', this.tools.t.find], ['Alt+Shift+U', this.tools.t.snippets], ['Alt+Shift+↑', this.tools.t.prevTurn], ['Alt+Shift+↓', this.tools.t.nextTurn]].map(([k, n]) => h('div', { class: 'line' }, h('span', { class: 'lbl' }, n), h('kbd', {}, k)))),
       h('h4', {}, t.version, ' ', h('span', { class: 'ltr' }, env.version)), line('updates', t.updates, t.updatesNote), status,
       h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: async () => {
         status.textContent = '…';
@@ -408,8 +438,8 @@ export class Panel {
     });
   }
   closeModal() { this.modal?.remove(); this.modal = null; }
-  ask(title, value, done) {
-    const input = h('input', { class: 'input', maxlength: 60, value, dir: 'auto', 'aria-label': this.t.profileName, placeholder: this.t.profileName });
+  ask(title, value, done, hint = this.t.profileName, max = 60) {
+    const input = h('input', { class: 'input', maxlength: max, value, dir: 'auto', 'aria-label': title, placeholder: hint });
     const ok = () => { const v = input.value.trim(); if (!v) return input.focus(); this.closeModal(); done(v); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
     this.showModal(h('h3', {}, title), input, h('div', { class: 'btns' }, h('button', { class: 'btn main', onclick: ok }, this.t.save), h('button', { class: 'btn', onclick: () => this.closeModal() }, this.t.cancel)));

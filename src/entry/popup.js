@@ -3,11 +3,11 @@ import { chromeBackend } from './chrome-backend.js';
 import { h, icon, logo } from '../ui/dom.js';
 import { STR } from '../ui/strings.js';
 import { CSS_TEXT, themeVars } from '../ui/styles.js';
-import { palette, THEMES } from '../core/themes.js';
-import { settingById } from '../core/schema.js';
+import { palette, paletteFor, THEMES } from '../core/themes.js';
+import { settingById, resolveMode } from '../core/schema.js';
 
 const EXTRA = `body{margin:0;width:340px}.root{position:static;pointer-events:auto;background:var(--bg);padding:16px}.root header{padding:0 0 14px}
-.sws{display:grid;grid-template-columns:repeat(7,1fr);gap:9px;margin:8px 0 4px}.dot{height:34px;border-radius:10px;border:1px solid var(--border-strong)}.dot[aria-checked=true]{outline:2.5px solid var(--accent);outline-offset:2px}
+.sws{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:8px 0 4px}.dot{height:30px;border-radius:10px;border:1px solid var(--border-strong)}.dot[aria-checked=true]{outline:2.5px solid var(--accent);outline-offset:2px}
 .btn.main{width:100%;margin-top:14px}.row{padding:11px 0}`;
 document.head.append(h('style', {}, CSS_TEXT + EXTRA));
 
@@ -24,8 +24,8 @@ async function openPanel() {
 
 function render() {
   const s = store.settings, li = store.prefs.lang === 'he' ? 0 : 1, t = STR[store.prefs.lang];
-  const mode = s.mode === 'light' || s.mode === 'dark' ? s.mode : dark.matches ? 'dark' : 'light';
-  const p = palette(s.theme === 'none' ? 'studio' : s.theme, mode, s.colors[mode]);
+  const mode = resolveMode(s, dark.matches ? 'dark' : 'light');
+  const p = paletteFor(s, mode);
   document.documentElement.lang = store.prefs.lang;
   document.title = t.title;
   const focus = document.activeElement?.dataset?.k;

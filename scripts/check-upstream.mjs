@@ -1,7 +1,8 @@
 // Does everything StudioStyle relies on still exist in AI Studio? Exits 1 when a selector or token has vanished.
 import { loadUpstream } from './upstream.mjs';
 import { SITE, HIDEABLE, CORE_TOKENS } from '../src/core/site.js';
-import { HE } from '../src/core/hebrew-ui.js';
+import { strings } from './strings.mjs';
+import { coverage } from './coverage.mjs';
 
 const u = await loadUpstream({ fresh: true });
 const all = u.js + u.css;
@@ -17,8 +18,10 @@ const check = (where, sel) => {
 for (const [k, v] of Object.entries(SITE)) check(`site.${k}`, v);
 for (const [id, , , sel] of HIDEABLE) check(`hide.${id}`, sel);
 for (const t of CORE_TOKENS) if (!all.includes(`${t}:`) && !all.includes(`var(${t}`)) missing.push(`token: ${t}`);
-const stale = Object.keys(HE).filter((k) => ![`"${k}"`, `" ${k} "`, `"${k} "`, `" ${k}"`, `'${k}'`].some((q) => u.js.includes(q)) && !u.js.includes(k));
+const { total, done, missing: untranslated } = coverage(strings(u));
 console.log(`${Object.keys(u.components).length} components read from the live bundle`);
-console.log(stale.length ? `Translations no longer used (harmless): ${stale.join(' | ')}` : 'All translated labels still exist');
+console.log(`Hebrew: ${done} of ${total} interface labels`);
+// New labels stay in English until translated, which is worth knowing but breaks nothing.
+if (untranslated.length) console.log(`Not translated:\n  ${untranslated.slice(0, 60).join('\n  ')}`);
 if (missing.length) { console.error('MISSING:\n  ' + missing.join('\n  ')); process.exit(1); }
 console.log('All selectors and design tokens still exist');

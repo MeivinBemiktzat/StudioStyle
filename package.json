@@ -1,6 +1,6 @@
 {
   "name": "studiostyle",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Themes, layout control and first-class Hebrew/RTL for Google AI Studio",
   "type": "module",
   "private": true,

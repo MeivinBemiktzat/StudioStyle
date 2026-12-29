@@ -2,14 +2,18 @@ import { buildCSS } from './css.js';
 import { detectDir } from './bidi.js';
 import { fontUrl, fontsInUse } from './fonts.js';
 import { SITE } from './site.js';
+import { resolveMode } from './schema.js';
 import { translate, translateFixed, FLIP_ICONS } from './hebrew-ui.js';
 import { Mirror } from './mirror.js';
 
 const BLOCKS = 'p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,details,summary';
-// Text the user or the model wrote, and editors: never translated.
-const PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, pre, code, textarea, input, [contenteditable]:not([contenteditable="false"]), .monaco-editor, script, style, studio-style, ss-tools, ${SITE.icons}`;
+// Text the user or the model wrote, documentation articles, and editors: never translated.
+const PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, ms-docs-ast-node, pre, code, textarea, input, [contenteditable]:not([contenteditable="false"]), .monaco-editor, script, style, studio-style, ss-tools, ${SITE.icons}`;
 // The user's own titles next to a few fixed labels: only the labels are translated.
 const NAMES = 'ms-library-table tbody, .flyout-item-link, .page-title, .mode-title';
+// Whole English sentences in a right-to-left page still read left to right, or their full stops jump to the wrong end.
+const PROSE = 'p, h1, h2, h3, h4, h5, h6, li, ul, ol, td, th, dd, blockquote';
+const ENGLISH = /[A-Za-z]{2,}(?:[^A-Za-z]+[A-Za-z][\w'’-]*){3}/;
 const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 const ATTR_SEL = ATTRS.map((a) => `[${a}]`).join(',');
 const CONTROL = 'button, [role="button"], [ms-button], textarea, input';
@@ -34,6 +38,7 @@ export class Engine {
     this.style.id = 'studiostyle-css';
     this.apply();
     this.unsubscribe = this.store.subscribe((_, why) => { if (why !== 'saved') this.apply(); });
+    setInterval(() => { if (this.settings.mode === 'time' && this.root.dataset.ssMode !== this.mode) this.syncMode(); }, 30000);
     this.media.addEventListener('change', () => this.apply());
     this.observer = new MutationObserver((list) => this.onMutations(list));
     this.observer.observe(this.root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-studiostyle', ...ATTRS] });
@@ -49,7 +54,7 @@ export class Engine {
   get mode() {
     const m = this.settings.mode;
     if (m === 'site') return this.classMode() || this.systemMode();
-    return m === 'system' ? this.systemMode() : m;
+    return resolveMode(this.settings, this.systemMode());
   }
   syncMode() {
     const want = this.on && this.settings.mode !== 'site' ? this.mode : null;
@@ -197,9 +202,10 @@ export class Engine {
   translateTree(node) {
     const he = this.settings.siteLang === 'he', flip = this.settings.siteDir === 'rtl';
     if (!he && !flip) return;
-    if (node.nodeType === 3) { if (he && node.parentElement && !node.parentElement.closest(PRIVATE)) this.translateText(node); return; }
+    if (node.nodeType === 3) { if (he && node.parentElement && !node.parentElement.closest(PRIVATE)) this.translateText(node); if (flip && node.parentElement) this.prose(node.parentElement); return; }
     if (node.nodeType !== 1 || node.closest('studio-style, ss-tools')) return;
     if (flip) for (const i of node.matches(SITE.icons) ? [node] : node.querySelectorAll(SITE.icons)) i.toggleAttribute('data-ss-flip', FLIP_ICONS.has(i.textContent.trim()) && !i.querySelector('span'));
+    if (flip) this.prose(node);
     if (!he) return;
     for (const el of [...(node.matches(ATTR_SEL) ? [node] : []), ...node.querySelectorAll(ATTR_SEL)]) for (const a of ATTRS) if (el.hasAttribute(a)) this.translateAttr(el, a);
     if (node.closest(PRIVATE)) return;
@@ -207,6 +213,15 @@ export class Engine {
     const texts = [];
     for (let n; (n = w.nextNode());) texts.push(n);
     texts.forEach((n) => this.translateText(n));
+    if (flip) this.prose(node);
+  }
+  prose(node) {
+    const up = node.closest(PROSE);
+    for (const b of [...(up ? [up] : []), ...node.querySelectorAll(PROSE)]) {
+      if (b.closest(`${SITE.markdown}, studio-style, ss-tools`)) continue;
+      const x = b.textContent;
+      b.toggleAttribute('data-ss-ltr', ENGLISH.test(x) && !/[א-ת]/.test(x));
+    }
   }
   translateText(n) {
     const v = (n.parentElement?.closest(NAMES) ? translateFixed : translate)(n.data);
@@ -229,6 +244,7 @@ export class Engine {
   resetText() {
     for (const el of this.doc.querySelectorAll('[data-ss-dir]')) { if (el.localName !== 'textarea') el.removeAttribute('dir'); delete el.dataset.ssDir; }
     this.doc.querySelectorAll('[data-ss-flip]').forEach((i) => i.removeAttribute('data-ss-flip'));
+    this.doc.querySelectorAll('[data-ss-ltr]').forEach((e) => e.removeAttribute('data-ss-ltr'));
     // Only undo what is still ours; the app may have changed it since.
     for (const [n, { from, to }] of this.translated) if (n.data === to) n.data = from;
     for (const [el, names] of this.attrs) for (const [a, { from, to }] of Object.entries(names)) if (el.getAttribute(a) === to) el.setAttribute(a, from);

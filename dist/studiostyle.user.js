@@ -2,7 +2,7 @@
 // @name         StudioStyle – custom design for Google AI Studio
 // @name:he      StudioStyle – עיצוב אישי ל-Google AI Studio
 // @namespace    https://github.com/MeivinBemiktzat/StudioStyle
-// @version      1.0.0
+// @version      2.0.0
 // @description  Themes, layout control and first-class Hebrew and right-to-left support for Google AI Studio.
 // @description:he  ערכות נושא, שליטה במבנה ותמיכה מלאה בעברית ובכתיבה מימין לשמאל עבור Google AI Studio.
 // @author       MeivinBemiktzat
@@ -68,7 +68,7 @@
     return parts.join(", ");
   }
   var codeStack = (id) => FONTS[id] ? `${q(id)}, "DM Mono", Consolas, Cousine, monospace` : null;
-  var fontsInUse = (s) => [s.fontHe, s.fontLat, s.fontCode].filter((id) => FONTS[id]);
+  var fontsInUse = (s) => [s.fontHe, s.fontLat, s.fontHead, s.fontCode].filter((id) => FONTS[id]);
 
   // src/core/color.js
   var HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -137,6 +137,15 @@
     T("solar", "שמש", "Solar", ["#fdf6e3", "#f3ebd3", "#fffbf0", "#37474d", "#1c70a8", "#ece4c9"], ["#01252f", "#011e26", "#06303b", "#d3dddc", "#52a9e2", "#0b4351"]),
     T("neon", "ניאון", "Neon", ["#f8f8ff", "#eeeefc", "#ffffff", "#1a1838", "#6d28d9", "#e6e0ff"], ["#0d0b1c", "#090815", "#151230", "#e8e6fb", "#46e0d0", "#2a1d5e"]),
     T("sky", "תכלת", "Tekhelet", ["#f6faff", "#e9f2fd", "#ffffff", "#12283f", "#1667c0", "#d9e9fb"], ["#0f1722", "#0b121b", "#17222f", "#dfe9f4", "#74b6ff", "#1e3a5c"]),
+    T("jerusalem", "אבן ירושלמית", "Jerusalem stone", ["#faf6ef", "#f1eadd", "#fffdf8", "#35302a", "#8a5a2b", "#efe3cf"], ["#1b1916", "#151310", "#25221e", "#ebe5db", "#dcb27e", "#3e3427"]),
+    T("wine", "בציר", "Vintage", ["#fcf8f9", "#f4e9ec", "#ffffff", "#311820", "#7d1d3f", "#f1dbe2"], ["#190f13", "#13090d", "#24171c", "#efe0e5", "#e58aa8", "#451f2e"]),
+    T("turquoise", "אילת", "Eilat", ["#f3fcfb", "#e2f5f3", "#ffffff", "#0f3130", "#0b7772", "#cfeeeb"], ["#0b1b1b", "#071414", "#112626", "#d9edeb", "#43d1c6", "#134442"]),
+    T("honey", "דבש", "Honey", ["#fffbf0", "#fbf1d6", "#fffefa", "#352a10", "#8d6200", "#f9e8b8"], ["#1b170d", "#141008", "#262014", "#f0e8d3", "#f0bf4c", "#463715"]),
+    T("fog", "ערפל", "Fog", ["#f4f6f7", "#e9edef", "#fcfdfd", "#2a3338", "#4a6572", "#dde5e9"], ["#1a1e20", "#14171a", "#23282b", "#dde3e6", "#9fbccb", "#313d44"]),
+    T("anemone", "כלנית", "Anemone", ["#fffafa", "#fdeeee", "#ffffff", "#341616", "#c22727", "#fce0e0"], ["#1b1010", "#140a0a", "#261717", "#f4e2e2", "#ff8b85", "#4d2020"]),
+    T("iris", "אירוס", "Iris", ["#f8f8ff", "#ececfb", "#ffffff", "#1d1b3f", "#4b3fae", "#dfddf8"], ["#12111f", "#0d0c17", "#1b1a2c", "#e4e3f4", "#a39bf2", "#302c58"]),
+    T("ember", "גחלים", "Embers", ["#fcf6f1", "#f5e9df", "#fffdfb", "#38251a", "#a9441a", "#f5dccb"], ["#17110d", "#110c09", "#211914", "#e9d9cb", "#e8925a", "#432a1c"]),
+    T("ink", "דיו", "Ink", ["#f8f7f3", "#efeee8", "#fdfcf9", "#1c1c1a", "#2b2b29", "#e7e5dd"], ["#1a1a19", "#141413", "#222221", "#dedcd4", "#d8d4c6", "#33322f"], "base"),
     T("contrast", "ניגודיות גבוהה", "High contrast", ["#ffffff", "#ffffff", "#ffffff", "#000000", "#0000c8", "#e8e8ff"], ["#000000", "#000000", "#0a0a0a", "#ffffff", "#ffe14d", "#2a2a00"], "base")
   ];
   var themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
@@ -154,46 +163,66 @@
     ["composerBg", ["תיבת הכתיבה", "Prompt box"]],
     ["codeBg", ["רקע הקוד", "Code background"]]
   ];
-  function palette(themeId, mode, overrides = {}) {
+  var toHsl = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    const h2 = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h2 * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
+  };
+  var hsl = (h2, s, l) => {
+    const a = s * Math.min(l, 1 - l), f = (n) => {
+      const k = (n + h2 / 30) % 12;
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
+  function grow(color, tone = "soft") {
+    const [h2, s0] = toHsl(normalizeHex(color) || "#5046e5"), s = Math.min(s0, 0.85), k = { calm: 0.12, soft: 0.4, vivid: 0.85 }[tone] ?? 0.4, q2 = s * k;
+    const light = [hsl(h2, q2, 0.982), hsl(h2, q2, 0.95), hsl(h2, q2, 0.997), hsl(h2, Math.min(s, 0.35), 0.13), normalizeHex(color) || "#5046e5", hsl(h2, Math.min(1, q2 * 1.5), 0.92)];
+    const dark = [hsl(h2, q2 * 0.5, 0.09), hsl(h2, q2 * 0.5, 0.065), hsl(h2, q2 * 0.45, 0.125), hsl(h2, Math.min(s, 0.2), 0.91), hsl(h2, Math.max(s * 0.8, s0 ? 0.3 : 0), 0.72), hsl(h2, q2 * 0.75, 0.22)];
+    light[4] = readable(light[4], [light[0], light[2]], 4.5);
+    return { light, dark };
+  }
+  var paletteFor = (s, mode) => palette(s.theme === "none" ? "studio" : s.theme, mode, s.colors?.[mode], s.theme === "own" ? grow(s.seed, s.seedTone) : null);
+  function palette(themeId, mode, overrides = {}, seeds = null) {
     const o = {};
     for (const [k] of COLOR_KEYS) {
       const v = normalizeHex(overrides[k]);
       if (v) o[k] = v;
     }
-    const [bg0, side0, surf0, text0, accent0, user0] = themeById(themeId)[mode];
+    const [bg0, side0, surf0, text0, accent0, user0] = (seeds || themeById(themeId))[mode];
     const hc = themeId === "contrast";
     const bg = o.bg || bg0, sidebar = o.sidebar || side0, surface = o.surface || surf0;
-    const text = o.text || readable(text0, [bg, surface, sidebar], 7);
+    const text2 = o.text || readable(text0, [bg, surface, sidebar], 7);
     const accent = o.accent || accent0;
     const dark = mode === "dark";
     const userBg = o.userBg || user0;
-    const muted = o.muted || readable(mix(text, bg, hc ? 0.1 : 0.36), [bg, surface, sidebar, mix(surface, text, 0.06)], hc ? 7 : 4.6);
+    const muted = o.muted || readable(mix(text2, bg, hc ? 0.1 : 0.36), [bg, surface, sidebar, mix(surface, text2, 0.06)], hc ? 7 : 4.6);
     return {
       mode,
       bg,
       sidebar,
       surface,
-      text,
+      text: text2,
       muted,
       accent,
       onAccent: onColor(accent),
-      border: o.border || mix(bg, text, hc ? 0.75 : dark ? 0.15 : 0.12),
-      borderStrong: o.border ? mix(o.border, text, 0.25) : mix(bg, text, hc ? 1 : dark ? 0.27 : 0.24),
-      raised: mix(surface, text, dark ? 0.05 : 0.035),
-      raisedHigh: mix(surface, text, dark ? 0.1 : 0.07),
-      hover: mix(bg, text, dark ? 0.09 : 0.06),
+      border: o.border || mix(bg, text2, hc ? 0.75 : dark ? 0.15 : 0.12),
+      borderStrong: o.border ? mix(o.border, text2, 0.25) : mix(bg, text2, hc ? 1 : dark ? 0.27 : 0.24),
+      raised: mix(surface, text2, dark ? 0.05 : 0.035),
+      raisedHigh: mix(surface, text2, dark ? 0.1 : 0.07),
+      hover: mix(bg, text2, dark ? 0.09 : 0.06),
       active: mix(bg, accent, dark ? 0.26 : 0.14),
       accentSoft: mix(surface, accent, dark ? 0.28 : 0.14),
       accentHover: mix(accent, dark ? "#ffffff" : "#000000", 0.14),
-      disabled: mix(text, bg, 0.52),
+      disabled: mix(text2, bg, 0.52),
       link: o.link || readable(accent, [bg, surface, userBg], 4.5),
       userBg,
-      userText: readable(text, userBg, 7),
+      userText: readable(text2, userBg, 7),
       modelBg: o.modelBg || surface,
-      modelText: readable(text, o.modelBg || surface, 7),
+      modelText: readable(text2, o.modelBg || surface, 7),
       composerBg: o.composerBg || surface,
-      composerText: readable(text, o.composerBg || surface, 7),
-      codeBg: o.codeBg || mix(surface, dark ? "#000000" : text, dark ? 0.22 : 0.04)
+      composerText: readable(text2, o.composerBg || surface, 7),
+      codeBg: o.codeBg || mix(surface, dark ? "#000000" : text2, dark ? 0.22 : 0.04)
     };
   }
   var SYNTAX = {
@@ -227,6 +256,9 @@
     markdown: ".markdown-wrapper, .cmark-node, .very-large-text-container, .user-chunk",
     cmark: "ms-cmark-node",
     code: "ms-code-block",
+    thoughts: "ms-thought-chunk",
+    userTurn: '.chat-turn-container.user, [data-turn-role="User"]',
+    running: "ms-run-button .spin",
     composer: "ms-prompt-box",
     composerBox: ".prompt-box-container",
     runPanel: "ms-right-side-panel",
@@ -243,7 +275,7 @@
     ["banner", ["הודעות מערכת בראש הדף", "Site-wide banners"], "top", "ms-global-banner"],
     ["tokens", ["מונה האסימונים", "Token counter"], "top", "ms-playground-toolbar .token-container, ms-token-count"],
     ["compare", ["כפתור מצב השוואה", "Compare mode button"], "top", "[data-test-compare]"],
-    ["incognito", ["צ׳אט זמני", "Temporary chat"], "top", "[data-test-incognito-toggle]"],
+    ["incognito", ["שיחה זמנית", "Temporary chat"], "top", "[data-test-incognito-toggle]"],
     ["raw", ["תצוגת פלט גולמי", "Raw output toggle"], "top", "[data-test-raw-mode]"],
     ["labels", ["שם הכותב מעל ההודעה", "Author label"], "chat", "ms-chat-turn .author-label"],
     ["thoughts", ["מהלך החשיבה של המודל", "Model thoughts"], "chat", "ms-thought-chunk"],
@@ -253,7 +285,7 @@
     ["callouts", ["הצעות תשלום ושדרוג", "Billing and upgrade callouts"], "chat", "ms-upgrade-options-callout, ms-paid-api-key-callout, ms-drive-permission-nudge"],
     ["mic", ["כפתור הכתבה קולית", "Voice typing button"], "chat", "ms-prompt-box ms-stt-button"],
     ["run", ["לוח הגדרות ההרצה כולו", "Entire run settings panel"], "run", "ms-right-side-panel"],
-    ["getCode", ["כפתור Get code", "Get code button"], "run", "ms-get-code-button, ms-get-code-pill-button"],
+    ["getCode", ["כפתור קבלת קוד", "Get code button"], "run", "ms-get-code-button, ms-get-code-pill-button"],
     ["sysCard", ["הנחיות מערכת בלוח", "System instructions card"], "run", "ms-run-settings ms-system-instructions-card"],
     ["temperature", ["מחוון הטמפרטורה", "Temperature slider"], "run", '[data-test-id="temperatureSliderContainer"]'],
     ["tools", ["כותרת קבוצת הכלים", "Tools group header"], "run", '[data-test-id="toolsGroupHeader"]']
@@ -270,14 +302,17 @@
   var fontOpts = (f) => Object.entries(FONTS).filter(([, v]) => f(v)).map(([id, v]) => [id, [v.family, v.family]]);
   var range = (id, cat, label, min, max, step, base, unit = "px", help) => ({ id, cat, type: "range", label, min, max, step, base, unit, help, def: null });
   var choice = (id, cat, label, options, def = "site", help, ui = "segment") => ({ id, cat, type: "choice", label, options, def, help, ui });
+  var text = (id, cat, label, max, help) => ({ id, cat, type: "text", label, max, def: "", help });
   var toggle = (id, cat, label, def = false, help) => ({ id, cat, type: "toggle", label, def, help });
   var CATEGORIES = [
     ["themes", ["ערכות נושא", "Themes"], "palette"],
     ["colors", ["צבעים", "Colors"], "drop"],
+    ["comfort", ["נוחות לעיניים", "Eye comfort"], "sun"],
     ["type", ["גופנים וטקסט", "Typography"], "type"],
     ["shape", ["צורה ומרווחים", "Shape & spacing"], "shape"],
     ["messages", ["הודעות", "Messages"], "chat"],
     ["composer", ["תיבת הכתיבה", "Prompt box"], "pen"],
+    ["tools", ["כלי שיחה", "Chat tools"], "tools"],
     ["code", ["קוד", "Code"], "code"],
     ["layout", ["מבנה הממשק", "Layout"], "layout"],
     ["hide", ["הצגה והסתרה", "Show & hide"], "eye"],
@@ -287,11 +322,19 @@
     ["advanced", ["מתקדם", "Advanced"], "sliders"]
   ];
   var SETTINGS = [
-    choice("mode", "themes", ["תצוגה", "Appearance"], [["site", ["כמו באתר", "Follow site"]], ["light", ["בהירה", "Light"]], ["dark", ["כהה", "Dark"]], ["system", ["כמו במחשב", "Follow system"]]]),
-    { id: "theme", cat: "themes", type: "choice", ui: "themes", label: ["ערכת נושא", "Theme"], options: [["none", ["המראה המקורי", "Original look"]], ...THEMES.map((t) => [t.id, t.name])], def: "studio" },
+    choice("mode", "themes", ["תצוגה", "Appearance"], [["site", ["כמו באתר", "Follow site"]], ["light", ["בהירה", "Light"]], ["dark", ["כהה", "Dark"]], ["system", ["כמו במחשב", "Follow system"]], ["time", ["לפי השעה", "By time of day"]]]),
+    { id: "theme", cat: "themes", type: "choice", ui: "themes", label: ["ערכת נושא", "Theme"], options: [["none", ["המראה המקורי", "Original look"]], ["own", ["הצבע שלי", "My color"]], ...THEMES.map((t) => [t.id, t.name])], def: "studio" },
+    { id: "seed", cat: "themes", type: "color", label: ["הצבע שלי", "My color"], def: "#5046e5", when: () => false },
+    choice("seedTone", "themes", ["עוצמת הצבע ברקעים", "Color in the backgrounds"], [["calm", ["מרומזת", "Hint"]], ["soft", ["רכה", "Soft"]], ["vivid", ["עשירה", "Rich"]]], "soft"),
+    range("dayStart", "comfort", ["תחילת התצוגה הבהירה", "Light from"], 0, 23, 1, 7, "h", ["השעות פעילות כשהתצוגה מוגדרת ״לפי השעה״.", "Used when appearance is set to “By time of day”."]),
+    range("dayEnd", "comfort", ["תחילת התצוגה הכהה", "Dark from"], 0, 23, 1, 19, "h"),
+    range("warmth", "comfort", ["גוון חם", "Warm tint"], 0, 100, 5, 0, "%", ["מפחית את האור הכחול ומקל על קריאה בשעות הערב.", "Softens blue light for evening reading."]),
+    range("dim", "comfort", ["עמעום", "Dimming"], 0, 60, 5, 0, "%", ["מכהה את הדף מעבר לבהירות המזערית של המסך.", "Darkens the page beyond the screen’s lowest brightness."]),
+    toggle("readFocus", "comfort", ["ריכוז בפסקה אחת", "One paragraph at a time"], false, ["כשהעכבר על פסקה, שאר התשובה מתעמעמת.", "While the pointer is on a paragraph, the rest of the reply fades."]),
     { id: "colors", cat: "colors", type: "colors", label: ["צבעים אישיים", "Custom colors"], def: { light: {}, dark: {} } },
     choice("fontHe", "type", ["גופן לעברית", "Hebrew font"], [SITE2, ...fontOpts((f) => f.he && f.kind !== "mono")], "heebo", ["לגופן המקורי של האתר אין אותיות עבריות, ולכן כדאי לבחור כאן גופן ייעודי.", "The site’s own font has no Hebrew letters, so a dedicated one is recommended."], "fonts"),
     choice("fontLat", "type", ["גופן לאנגלית", "English font"], [SITE2, ["match", ["זהה לגופן העברי", "Same as Hebrew font"]], ...fontOpts((f) => !f.he && f.kind !== "mono")], "site", null, "select"),
+    choice("fontHead", "type", ["גופן לכותרות", "Heading font"], [SITE2, ...fontOpts((f) => f.he && f.kind !== "mono")], "site", ["חל על כותרות בתוך תשובות המודל.", "Applies to headings inside model replies."], "select"),
     range("uiScale", "type", ["גודל הממשק", "Interface size"], 80, 130, 5, 100, "%"),
     range("msgSize", "type", ["גודל הטקסט בהודעות", "Message text size"], 12, 24, 0.5, 15),
     range("msgLine", "type", ["גובה שורה בהודעות", "Message line height"], 1.2, 2.2, 0.05, 1.55, "×"),
@@ -307,6 +350,15 @@
     range("msgGap", "messages", ["רווח בין הודעות", "Gap between messages"], 0, 64, 2, 8),
     range("msgPad", "messages", ["ריווח פנימי", "Inner padding"], 0, 40, 1, 12),
     range("msgRadius", "messages", ["עיגול פינות ההודעה", "Message corners"], 0, 32, 1, 18),
+    range("userMax", "messages", ["גובה מרבי להודעות שלי", "Maximum height of my messages"], 120, 1200, 20, 1200, "px", ["הודעה ארוכה יותר תיגלל בתוך עצמה, והתשובה תישאר קרובה.", "Longer messages scroll inside themselves, so the reply stays close."]),
+    choice("headStyle", "messages", ["כותרות בתשובות", "Headings in replies"], [SITE2, ["accent", ["בצבע ההדגשה", "Accent color"]], ["line", ["עם קו תחתון", "Underlined"]]]),
+    choice("tableStyle", "messages", ["טבלאות", "Tables"], [SITE2, ["zebra", ["שורות מתחלפות", "Striped"]], ["grid", ["רשת מלאה", "Full grid"]]]),
+    text("nameMe", "messages", ["השם שמופיע מעל ההודעות שלי", "Name shown above my messages"], 30),
+    text("nameModel", "messages", ["השם שמופיע מעל תשובות המודל", "Name shown above model replies"], 30),
+    toggle("rail", "tools", ["סרגל כלים לצד השיחה", "Tool rail beside the conversation"], true, ["ניווט, חיפוש, ייצוא והנחיות שמורות, בשוליים הריקים שליד ההודעות.", "Navigation, search, export and saved prompts, in the empty margin next to the messages."]),
+    toggle("counter", "tools", ["מונה מילים ותווים בזמן הכתיבה", "Word and character count while typing"]),
+    toggle("draft", "tools", ["שחזור טיוטה", "Draft recovery"], true, ["אם הדף נסגר או נטען מחדש לפני השליחה, אפשר להחזיר את הטקסט. הטיוטה נשמרת רק בלשונית הזאת.", "If the page reloads before you send, the text can be brought back. Drafts stay in this tab only."]),
+    choice("doneAlert", "tools", ["הודעה כשהתשובה מוכנה", "Tell me when a reply is ready"], [["off", ["ללא", "Off"]], ["title", ["סימון בלשונית", "Mark the tab"]], ["sound", ["סימון וצליל", "Mark and sound"]]], "off", ["פועל רק כשנמצאים בלשונית אחרת או בחלון אחר.", "Only while you are in another tab or window."]),
     range("cRadius", "composer", ["עיגול פינות", "Corner radius"], 0, 36, 1, 24),
     range("cPad", "composer", ["ריווח פנימי", "Inner padding"], 4, 32, 1, 10),
     range("cSize", "composer", ["גודל הטקסט", "Text size"], 12, 24, 0.5, 14),
@@ -332,13 +384,19 @@
     choice("inputDir", "hebrew", ["כיוון תיבת הכתיבה", "Prompt box direction"], [["smart", ["חכם", "Smart"]], ["auto", ["לפי האות הראשונה", "First letter"]], ["rtl", ["ימין לשמאל", "RTL"]], ["ltr", ["שמאל לימין", "LTR"]], ["site", ["ללא שינוי", "Unchanged"]]], "smart"),
     choice("siteDir", "hebrew", ["כיוון הממשק של AI Studio", "AI Studio interface direction"], [SITE2, ["rtl", ["ימין לשמאל", "RTL"]]], "site", ["מעביר את סרגלי הצד, התפריטים והחלונות לסדר עברי.", "Mirrors sidebars, menus and dialogs into right-to-left order."]),
     choice("siteLang", "hebrew", ["שפת הממשק של AI Studio", "AI Studio interface language"], [["site", ["אנגלית", "English"]], ["he", ["עברית", "Hebrew"]]], "site", ["מתרגם כפתורים, תפריטים ותוויות. תוכן השיחות אינו משתנה.", "Translates buttons, menus and labels. Conversation content is never touched."]),
-    choice("bgKind", "background", ["סוג הרקע", "Background type"], [["none", ["אחיד", "Solid"]], ["aurora", ["זוהר", "Aurora"]], ["dots", ["נקודות", "Dots"]], ["grid", ["רשת", "Grid"]], ["image", ["תמונה", "Image"]]], "none"),
+    choice("bgKind", "background", ["סוג הרקע", "Background type"], [["none", ["אחיד", "Solid"]], ["aurora", ["זוהר", "Aurora"]], ["dots", ["נקודות", "Dots"]], ["grid", ["רשת", "Grid"]], ["gradient", ["מעבר צבע", "Gradient"]], ["rings", ["אדוות", "Ripples"]], ["paper", ["דף מחברת", "Notebook"]], ["image", ["תמונה", "Image"]]], "none"),
     { id: "bgImage", cat: "background", type: "url", label: ["כתובת התמונה", "Image address"], def: "", when: (s) => s.bgKind === "image", help: ["כתובת מלאה שמתחילה ב-https.", "A full address starting with https."] },
     range("bgStrength", "background", ["עוצמה", "Strength"], 5, 100, 5, 40, "%"),
     toggle("glass", "background", ["סרגלים שקופים למחצה", "Translucent panels"], false, ["ניכר במיוחד יחד עם רקע זוהר או תמונה.", "Most visible with an aurora or image background."]),
     toggle("calm", "advanced", ["ביטול הנפשות", "Turn off animations"]),
     { id: "customCss", cat: "advanced", type: "css", label: ["CSS אישי", "Custom CSS"], def: "", help: ["נטען אחרון וגובר על כל שאר ההגדרות.", "Loaded last, so it overrides every other setting."] }
   ];
+  function resolveMode(s, system, now = /* @__PURE__ */ new Date()) {
+    if (s.mode === "light" || s.mode === "dark") return s.mode;
+    if (s.mode !== "time") return system;
+    const a = s.dayStart ?? 7, b = s.dayEnd ?? 19, h2 = now.getHours();
+    return (a <= b ? h2 >= a && h2 < b : h2 >= a || h2 < b) ? "light" : "dark";
+  }
   var settingById = Object.fromEntries(SETTINGS.map((d) => [d.id, d]));
   var clone = (v) => v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
   var DEFAULTS = Object.freeze(Object.fromEntries(SETTINGS.map((d) => [d.id, d.def])));
@@ -362,6 +420,10 @@
         return v === null ? null : typeof v === "number" && Number.isFinite(v) ? Math.min(d.max, Math.max(d.min, v)) : void 0;
       case "choice":
         return d.options.some(([o]) => o === v) ? v : void 0;
+      case "text":
+        return typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, d.max) : void 0;
+      case "color":
+        return normalizeHex(v) || void 0;
       case "toggle":
         return typeof v === "boolean" ? v : void 0;
       case "set":
@@ -403,6 +465,8 @@
     { id: "dev", name: ["סביבת פיתוח", "Developer"], note: ["צפוף, רחב, ממוקד קוד", "Dense, wide, code first"], s: { theme: "arctic", density: "compact", radius: 6, msgStyle: "lines", chatWidth: 1240, msgSize: 14, fontCode: "jetbrains", syntax: "one", codeSize: 13, codeRadius: 6 } },
     { id: "glass", name: ["זכוכית", "Glass"], note: ["זוהר רך ומשטחים שקופים", "Soft glow, translucent panels"], s: { theme: "lavender", bgKind: "aurora", bgStrength: 60, glass: true, radius: 18, shadow: "soft", msgStyle: "bubbles", cRadius: 28 } },
     { id: "minimal", name: ["מינימלי", "Minimal"], note: ["פחות כפתורים, יותר שקט", "Fewer buttons, more calm"], s: { theme: "graphite", shadow: "none", msgStyle: "plain", hide: ["navPromo", "navDisclaimer", "banner", "feedback", "stats", "disclaimer", "callouts"] } },
+    { id: "evening", name: ["ערב רגוע", "Calm evening"], note: ["כהה, חם ומעומעם", "Dark, warm and dimmed"], s: { theme: "ember", mode: "dark", warmth: 35, dim: 10, msgSize: 17, msgLine: 1.75, msgStyle: "plain", shadow: "none" } },
+    { id: "notebook", name: ["מחברת", "Notebook"], note: ["דף שורות וכותרות מסוגננות", "Ruled page, styled headings"], s: { theme: "jerusalem", bgKind: "paper", bgStrength: 45, fontHe: "frank", fontLat: "lora", msgStyle: "plain", headStyle: "line", msgSize: 17, tableStyle: "grid", shadow: "none" } },
     { id: "access", name: ["ראות מוגברת", "High visibility"], note: ["ניגודיות וגודל מרביים", "Maximum contrast and size"], s: { theme: "contrast", msgSize: 19, msgLine: 1.75, cSize: 18, borderWidth: 2, msgStyle: "cards", calm: true, uiScale: 110 } }
   ];
 
@@ -436,12 +500,30 @@
     });
     if (!profiles.length) profiles = [{ id: "main", name: prefs.lang === "en" ? "My design" : "העיצוב שלי", s: {} }];
     const active = profiles.some((p) => p.id === raw?.active) ? raw.active : profiles[0].id;
-    return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles };
+    return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles, snippets: cleanSnippets(raw?.snippets) };
   }
-  function parseImport(text) {
+  var cleanSnippets = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x.text === "string" && x.text.trim()).slice(0, 300).map((x) => ({ id: typeof x.id === "string" && /^[\w-]{1,40}$/.test(x.id) ? x.id : uid(), name: cleanName(x.name, x.text.trim().split("\n")[0].slice(0, 40)), text: x.text.slice(0, 2e4) }));
+  var CODE = "SS1-";
+  function toCode({ name, s }) {
+    const { customCss, ...rest } = s;
+    return CODE + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([name, rest])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function fromCode(text2) {
+    try {
+      const c = text2.trim();
+      if (!c.startsWith(CODE)) throw 0;
+      const [name, s] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.slice(CODE.length).replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0))));
+      const clean2 = sanitizeSettings(s);
+      delete clean2.customCss;
+      return { name: cleanName(name, "StudioStyle"), s: clean2 };
+    } catch {
+      throw new Error("format");
+    }
+  }
+  function parseImport(text2) {
     let d;
     try {
-      d = JSON.parse(text);
+      d = JSON.parse(text2);
     } catch {
       throw new Error("format");
     }
@@ -449,9 +531,9 @@
     if (d.version > VERSION) throw new Error("newer");
     const profiles = d.profiles.filter((p) => p && typeof p === "object").slice(0, 100).map((p) => ({ name: cleanName(p.name, "StudioStyle"), s: sanitizeSettings(p.s) }));
     if (!profiles.length) throw new Error("format");
-    return { profiles, hasCss: profiles.some((p) => p.s.customCss) };
+    return { profiles, snippets: cleanSnippets(d.snippets), hasCss: profiles.some((p) => p.s.customCss) };
   }
-  var serialize = (profiles) => JSON.stringify({ format: FORMAT, version: VERSION, profiles: profiles.map(({ name, s }) => ({ name, s })) }, null, 2);
+  var serialize = (profiles, snippets = []) => JSON.stringify({ format: FORMAT, version: VERSION, profiles: profiles.map(({ name, s }) => ({ name, s })), ...snippets.length ? { snippets: snippets.map(({ name, text: text2 }) => ({ name, text: text2 })) } : {} }, null, 2);
   var Store = class {
     constructor(backend) {
       this.backend = backend;
@@ -532,6 +614,13 @@
       this.touch("undo");
       return true;
     }
+    get snippets() {
+      return this.state.snippets;
+    }
+    setSnippets(list) {
+      this.state.snippets = cleanSnippets(list);
+      this.touch("snippets");
+    }
     setPref(k, v) {
       this.state.prefs[k] = v;
       this.touch("pref");
@@ -598,6 +687,7 @@
   };
 
   // src/core/css.js
+  var READ = `${SITE.cmark} :is(p,h1,h2,h3,h4,h5,h6,li,blockquote,table,${SITE.code}):not(:is(li,blockquote,table,${SITE.code}) *)`;
   var ROOT = ":root[data-studiostyle]";
   var imp = (o) => Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}:${v}!important`).join(";");
   var rule = (sel, o) => {
@@ -712,7 +802,7 @@
     const T2 = SITE.turn, B = SITE.turnBox;
     for (const mode of ["light", "dark"]) {
       const R = `${ROOT}[data-ss-mode="${mode}"]`;
-      const p = palette(s.theme === "none" ? "studio" : s.theme, mode, s.colors[mode]);
+      const p = paletteFor(s, mode);
       if (themed) {
         css += rule(TOKEN_HOSTS.map((h2) => `${R} ${h2}`).join(","), tokens(p));
         css += rule(`${R},${R} body`, { "background-color": p.bg });
@@ -732,6 +822,8 @@
       if (s.msgStyle === "cards") css += rule(`${R} ${T2} ${B}:not(.agent-environment)`, { "background-color": p.modelBg, color: p.modelText, border: `var(--ss-bw,1px) solid ${p.border}` }) + rule(`${R} ${T2} ${B}.user`, { "background-color": p.userBg, color: p.userText });
       if (s.msgStyle === "lines") css += rule(`${R} ${T2} ${B}:not(.agent-environment)`, { "border-inline-start": `3px solid ${p.border}` }) + rule(`${R} ${T2} ${B}.user`, { "border-inline-start-color": p.accent });
       if (s.cFrame !== "site") css += rule(`${R} ${SITE.composer} ${SITE.composerBox}`, { border: s.cFrame === "none" ? "none" : `${s.borderWidth ?? (s.cFrame === "accent" ? 1.5 : 1)}px solid ${s.cFrame === "accent" ? p.accent : p.borderStrong}`, ...s.cFrame === "none" ? { "box-shadow": "none" } : {} }) + rule(`${R} ${SITE.composer} ${SITE.composerBox}::after`, { display: "none" });
+      if (s.headStyle !== "site") css += rule(`${R} ${T2} ${SITE.cmark} :is(h1,h2,h3)`, s.headStyle === "accent" ? { color: p.link } : { "border-bottom": `1px solid ${p.borderStrong}`, "padding-bottom": ".25em" });
+      if (s.tableStyle !== "site") css += rule(`${R} ${T2} ${SITE.cmark} table`, { "border-collapse": "collapse" }) + (s.tableStyle === "zebra" ? rule(`${R} ${T2} ${SITE.cmark} tr:nth-child(odd):not(.table-header):not(:first-child)`, { "background-color": alpha(p.text, 0.055) }) : rule(`${R} ${T2} ${SITE.cmark} :is(th,td)`, { border: `1px solid ${p.borderStrong}` }));
       css += backdrop(R, s, p);
       if (s.scrollbar === "accent") css += rule(`${R} *`, { "scrollbar-width": "thin", "scrollbar-color": `${mix(p.bg, p.accent, 0.6)} transparent` });
       if (s.glass) {
@@ -740,6 +832,14 @@
       }
     }
     css += typography(s) + shape(s) + messages(s) + composer(s) + code(s) + layout(s) + direction(s);
+    css += "::highlight(ss-find){background-color:Mark;color:MarkText}\n::highlight(ss-found){background-color:Highlight;color:HighlightText}\n";
+    if (s.warmth || s.dim) {
+      const w = (s.warmth || 0) / 100, d = 1 - (s.dim || 0) / 100;
+      const ch = [1, 1 - 0.22 * w, 1 - 0.58 * w].map((x) => Math.round(255 * x * d));
+      css += rule(`${ROOT}::after`, { content: '""', position: "fixed", inset: "0", "z-index": "2147483646", "pointer-events": "none", background: `rgb(${ch})`, "mix-blend-mode": "multiply" });
+    }
+    if (s.readFocus) css += `@media (hover:hover){${rule(`${ROOT} ${T2} ${B}.model:has(${READ}:hover) ${READ}:not(:hover)`, { opacity: ".4" })}${rule(`${ROOT} ${T2} ${B}.model ${READ}`, { transition: "opacity .18s" })}}
+`;
     if (s.scrollbar === "thin") css += rule(`${ROOT} *`, { "scrollbar-width": "thin" });
     if (s.scrollbar === "hidden") css += rule(`${ROOT} *`, { "scrollbar-width": "none" });
     if (s.calm) css += rule(`${ROOT} *,${ROOT} *::before,${ROOT} *::after`, { "animation-duration": ".01ms", "animation-iteration-count": "1", "transition-duration": ".01ms", "scroll-behavior": "auto" });
@@ -761,6 +861,9 @@ ${s.customCss}
       aurora: { "background-image": `radial-gradient(60vw 60vh at 12% 8%,${ink(0.5)},transparent 70%),radial-gradient(50vw 55vh at 92% 22%,${alpha(mix(p.accent, "#ff5fa2", 0.6), 0.4 * k)},transparent 70%),radial-gradient(60vw 50vh at 60% 105%,${alpha(mix(p.accent, "#19c9b0", 0.65), 0.4 * k)},transparent 70%)` },
       dots: { "background-image": `radial-gradient(${ink(0.75)} 1.2px,transparent 1.3px)`, "background-size": "22px 22px" },
       grid: { "background-image": `linear-gradient(${ink(0.35)} 1px,transparent 1px),linear-gradient(90deg,${ink(0.35)} 1px,transparent 1px)`, "background-size": "32px 32px" },
+      gradient: { "background-image": `linear-gradient(160deg,${ink(0.42)},transparent 45%,${alpha(mix(p.accent, p.mode === "dark" ? "#19c9b0" : "#ffb35c", 0.6), 0.34 * k)})` },
+      rings: { "background-image": `repeating-radial-gradient(circle at 50% 120%,${ink(0.3)} 0 1.5px,transparent 1.5px 34px)` },
+      paper: { "background-image": `linear-gradient(transparent calc(100% - 1px),${ink(0.45)} 0)`, "background-size": "100% 32px" },
       image: { "background-image": `linear-gradient(${alpha(p.bg, 1 - k * 0.85)},${alpha(p.bg, 1 - k * 0.85)}),url("${s.bgImage}")`, "background-size": "cover", "background-position": "center" }
     }[s.bgKind];
     return rule(`${R} ${SITE.frame}`, { "background-color": p.bg, ...bg }) + rule(under(`${SITE.layout}, ${SITE.content}, .layout-main, ${SITE.main}`, R), { "background-color": "transparent" }) + rule(under(`${SITE.header}::after, ${SITE.code} mat-expansion-panel-header.sticky::after`, R), { display: "none" });
@@ -774,6 +877,7 @@ ${s.customCss}
     if (s.uiScale) c += rule(`${ROOT} ${SITE.app},${ROOT} .cdk-overlay-container`, { zoom: s.uiScale / 100 });
     const md = under(SITE.markdown, `${ROOT} ${SITE.anyTurn}`);
     c += rule(md, { "font-size": s.msgSize && `${s.msgSize}px`, "line-height": s.msgLine ?? (s.msgSize ? 1.55 : null) });
+    if (s.fontHead !== "site") c += rule(`${ROOT} ${SITE.anyTurn} ${SITE.cmark} :is(h1,h2,h3,h4,h5,h6)${""},${ROOT} ${SITE.anyTurn} ${SITE.cmark} :is(h1,h2,h3,h4,h5,h6) *:not(:is(${code2}))`, { "font-family": textStack(s.fontHead, "none") });
     if (s.paraGap != null) c += rule(`${ROOT} ${SITE.turn} ${SITE.cmark} :is(p,ul,ol,blockquote,table):not(:last-child)`, { "margin-bottom": `${s.paraGap}px` });
     return c;
   }
@@ -807,6 +911,7 @@ ${s.customCss}
   var codeRadius = (r) => rule(under(`${SITE.code} .container, ${SITE.code} mat-expansion-panel, ${SITE.code} mat-expansion-panel-header`), { "border-radius": `${r}px` });
   var gap = (n) => rule(`${ROOT} ${SITE.chat}`, { "--ms-chat-exchange-gap": `${n}px`, "--ms-chat-reply-gap": `${n}px`, "--ms-chat-block-gap": `${n}px` });
   var flexSide = (s, side) => side === "right" === (s.siteDir === "rtl") ? "flex-start" : "flex-end";
+  var cssString = (v) => `"${v.replace(/["\\<>\n\r\f]/g, (x) => `\\${x.codePointAt(0).toString(16)} `)}"`;
   function messages(s) {
     const T2 = `${ROOT} ${SITE.turn}`, B = SITE.turnBox;
     let c = "";
@@ -832,6 +937,11 @@ ${s.customCss}
       c += rule(T2, { "--ms-chat-user-bubble-align": full ? "stretch" : flexSide(s, s.userAlign), "--ms-chat-user-bubble-inset": "0px", "--ms-chat-user-bubble-width": full ? "100%" : "fit-content", "--ms-chat-user-bubble-max-width": full ? "100%" : "85%", "--ms-chat-user-text-min-width": "0px" });
     } else if (s.siteDir === "rtl" && s.msgStyle === "site") {
       c += rule(T2, { "--ms-chat-user-bubble-align": "flex-start", "--ms-chat-user-bubble-inset": "0px", "--ms-chat-user-bubble-max-width": "85%" });
+    }
+    if (s.userMax != null) c += rule(`${T2} ${B}.user ms-prompt-chunk.text-chunk`, { "max-height": `${s.userMax}px`, "overflow-y": "auto", "scrollbar-width": "thin" });
+    for (const [who, name] of [["user", s.nameMe], ["model", s.nameModel]]) if (name) {
+      const L = `${T2} ${B}.${who} .author-label`;
+      c += rule(L, { "font-size": "0", opacity: "1" }) + rule(`${L} > .timestamp`, { "font-size": "11px" }) + rule(`${L}::before`, { content: cssString(name), "font-size": "12px", "font-weight": "600", "unicode-bidi": "isolate" });
     }
     if (s.userAlign !== "site" || s.siteDir === "rtl") {
       const full = s.userAlign === "full", right = s.userAlign !== "left", side = full ? "stretch" : flexSide(s, right ? "right" : "left");
@@ -904,8 +1014,9 @@ ${s.customCss}
     }
     if (s.inputDir !== "site") c += rule(`${ROOT} textarea[data-ss-dir="rtl"]`, { direction: "rtl", "text-align": "right" }) + rule(`${ROOT} textarea[data-ss-dir="ltr"]`, { direction: "ltr", "text-align": "left" });
     if (s.siteDir === "rtl") {
-      c += rule(under(`${SITE.layout}, .cdk-overlay-pane > *`), { direction: "rtl" });
-      c += rule(under("ms-code-block"), { direction: "rtl" });
+      c += rule(under(`app-root, .glue-cookie-notification-bar, ${SITE.app}, ${SITE.layout}, .cdk-overlay-pane > *`), { direction: "rtl" });
+      c += rule(under("ms-code-block"), { direction: "rtl" }) + rule(under("[data-ss-ltr], pre, code, kbd, samp, .inline-code, .katex"), { direction: "ltr" });
+      c += rule(under("ms-docs-ast-node"), { direction: "ltr", "text-align": "left" });
       c += rule(under(".token-container, .token-count-value, .v3-token-count-value, .turn-footer-token-pill, .model-run-time-pill"), { "unicode-bidi": "plaintext" });
       c += rule(under('mat-slider, .mat-mdc-slider, ms-slider input[type="range"], .mat-mdc-slide-toggle button, .mdc-switch, input[type="number"], input[type="url"], input[type="email"], .monaco-editor, audio, video'), { direction: "ltr" });
       c += rule(under("[data-ss-flip]"), { scale: "-1 1" });
@@ -918,16 +1029,16 @@ ${s.customCss}
   var LTR = /[A-Za-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff]/g;
   var NOISE = /https?:\/\/\S+|\S+@\S+|`[^`]*`|\$[^$]*\$/g;
   var SHARE = 0.3;
-  function detectDir(text, mode = "smart") {
+  function detectDir(text2, mode = "smart") {
     if (mode === "rtl" || mode === "ltr") return mode;
-    const t = String(text || "").slice(0, 4e3);
+    const t = String(text2 || "").slice(0, 4e3);
     if (mode === "auto") {
       const m = t.match(/[A-Za-z\u00c0-\u024f\u0370-\u04ff\u0590-\u06ff\ufb1d-\ufdff\ufe70-\ufefc]/);
       return m ? m[0].search(RTL) >= 0 ? "rtl" : "ltr" : null;
     }
-    const clean = t.replace(NOISE, " ");
-    const r = (clean.match(RTL) || []).length;
-    const l = (clean.match(LTR) || []).length;
+    const clean2 = t.replace(NOISE, " ");
+    const r = (clean2.match(RTL) || []).length;
+    const l = (clean2.match(LTR) || []).length;
     if (!r && !l) return /[A-Za-z]/.test(t) ? "ltr" : null;
     return r / (r + l) >= SHARE ? "rtl" : "ltr";
   }
@@ -985,19 +1096,40 @@ ${s.customCss}
     "<empty>": "<ריק>",
     "? this cannot be undone.": "? אי אפשר לבטל את הפעולה.",
     "a balanced choice for general purpose use and solid quality": "בחירה מאוזנת לשימוש כללי ולאיכות טובה",
+    "a broadsheet-style news site with a feed, articles and reading list.": "אתר בסגנון עיתון, עם עדכונים, כתבות ורשימת קריאה.",
     "a calm page that saves every signup": "דף נקי ששומר כל הרשמה",
     "a cloud project upgrade is still processing. try upgrading your database again once it finishes.": "שדרוג של פרויקט הענן עדיין מתבצע. אפשר לנסות שוב לשדרג את מסד הנתונים כשיסתיים.",
+    "a coastal hotel site with rooms, an estate map, booking and itinerary.": "אתר למלון על החוף, עם חדרים, מפה, הזמנות ומסלול שהייה.",
+    "a conference site with a schedule, speakers and passes.": "אתר כנס עם לוח זמנים, מרצים וכרטיסים.",
+    "a conversational language learning app": "יישום ללימוד שפה בשיחה",
+    "a customer success app with health scores, renewals and playbooks.": "יישום להצלחת לקוחות, עם ציוני מצב, חידושים ותוכניות פעולה.",
     "a day ago": "לפני יום",
     "a delivery runs the trigger only when every rule matches.": "משלוח מפעיל את הטריגר רק כשכל הכללים מתקיימים.",
     "a delivery runs the trigger when any rule matches.": "משלוח מפעיל את הטריגר כשאחד הכללים מתקיים.",
     "a few seconds ago": "לפני כמה שניות",
+    "a graphic design portfolio with a project carousel and five case studies.": "תיק עבודות עם קרוסלת פרויקטים וחמישה תיאורי עבודות.",
+    "a lead enrichment workspace with prospect filters, sequences and inbox.": "סביבת עבודה להעשרת לידים, עם מסננים, רצפי פנייה ותיבת דואר.",
     "a minute ago": "לפני דקה",
     "a month ago": "לפני חודש",
+    "a multi-tenant admin console with roles, billing and audit logs.": "מסוף ניהול לכמה ארגונים, עם תפקידים, חיובים ויומני ביקורת.",
     "a new github repository will be created": "ייווצר מאגר GitHub חדש",
+    "a photo-led studio site with a project index and case studies.": "אתר מבוסס תמונות, עם אינדקס פרויקטים ותיאורי עבודות.",
+    "a restaurant point of sale with a kitchen display and bookings.": "קופה למסעדה, עם צג למטבח והזמנת מקומות.",
+    "a restaurant site with a seasonal menu, order bag and reservations.": "אתר מסעדה עם תפריט עונתי, סל הזמנות והזמנת מקומות.",
+    "a saas analytics app with retention heatmaps, funnels and custom reports.": "יישום ניתוח עם מפות חום לשימור לקוחות, משפכים ודוחות מותאמים.",
+    "a saas billing app with revenue charts, invoices, plans and dunning.": "יישום חיובים עם תרשימי הכנסות, חשבוניות, מסלולים וגבייה.",
+    "a saas sales pipeline with kanban stages, forecasts and deal records.": "ניהול תהליך המכירה, עם שלבי קנבן, תחזיות ורישומי עסקאות.",
     "a saved filter set with this label already exists": "כבר קיימת קבוצת מסננים שמורה בשם הזה",
+    "a scrolling data story with live charts, filters and tables.": "סיפור נתונים בגלילה, עם תרשימים חיים, מסננים וטבלאות.",
+    "a studio portfolio with a process timeline and seven case studies.": "תיק עבודות של סטודיו, עם ציר זמן של התהליך ושבעה פרויקטים.",
+    "a studio site with a class timetable, bookings and memberships.": "אתר עם מערכת שיעורים, הזמנות ומנויים.",
+    "a swiss-grid portfolio with an exhibition index, case studies and bio.": "תיק עבודות ברשת שווייצרית, עם אינדקס תערוכות, תיאורי עבודות וקורות חיים.",
+    "a wedding invitation with a gallery, travel guide and rsvp.": "הזמנה לחתונה עם גלריה, הוראות הגעה ואישור השתתפות.",
     "a week ago": "לפני שבוע",
+    "a writer's site with articles, talks, books and a press kit.": "אתר לסופר עם מאמרים, הרצאות, ספרים וערכת עיתונות.",
     "a year ago": "לפני שנה",
     "about how your feedback is used to improve google services.": "על השימוש במשוב לשיפור שירותי Google.",
+    "abuse monitoring": "ניטור שימוש לרעה",
     "accent": "מבטא",
     "accept risk": "קבלת הסיכון",
     "accept terms of service": "אישור תנאי השימוש",
@@ -1023,13 +1155,20 @@ ${s.customCss}
     "active": "פעיל",
     "actively streaming": "התשובה זורמת",
     "add a comment": "הוספת הערה",
+    "add a dark theme": "הוספת תצוגה כהה",
     "add a dialog to generate speech": "יש להוסיף דו-שיח כדי ליצור דיבור",
     "add a filter": "הוספת מסנן",
     "add a negative prompt to define what should not be generated": "הנחיה שלילית מגדירה מה לא ייווצר",
     "add a section to start structuring your song.": "כדי לבנות את מבנה השיר יש להוסיף חלק.",
+    "add a sponsors section": "הוספת אזור לנותני חסות",
     "add a starting image": "הוספת תמונת פתיחה",
     "add a tool": "הוספת כלי",
     "add ai features": "הוספת יכולות בינה מלאכותית",
+    "add an ai brief assistant": "הוספת עוזר לתיאור הפרויקט",
+    "add an ai menu advisor": "הוספת יועץ תפריט",
+    "add an ai metrics assistant": "הוספת עוזר לניתוח מדדים",
+    "add an ai schedule planner": "הוספת מתכנן לוח זמנים",
+    "add an ai shopping helper": "הוספת עוזר קניות",
     "add an inline file, a cloud storage bucket or a repository.": "אפשר להוסיף קובץ מוטמע, קטגוריית Cloud Storage או מאגר.",
     "add arrow": "הוספת חץ",
     "add attachment": "הוספת קובץ מצורף",
@@ -1057,6 +1196,7 @@ ${s.customCss}
     "add new logs to a dataset shared with google": "הוספת יומנים חדשים למערך נתונים שמשותף עם Google",
     "add new skill": "הוספת מיומנות חדשה",
     "add new source": "הוספת מקור חדש",
+    "add online gift cards": "הוספת שוברי מתנה",
     "add paid api key": "הוספת מפתח API בתשלום",
     "add parameters": "הוספת פרמטרים",
     "add people who can sign in to your app": "הוספת אנשים שיוכלו להיכנס ליישום",
@@ -1078,6 +1218,7 @@ ${s.customCss}
     "add text or remove empty speech blocks to run": "להרצה יש להוסיף טקסט או להסיר קטעי דיבור ריקים",
     "add text to preview": "יש להוסיף טקסט כדי להשמיע",
     "add text": "הוספת טקסט",
+    "add tips and split bills": "הוספת טיפ וחלוקת חשבון",
     "add to allowlist": "הוספה לרשימת ההיתר",
     "add to chat": "הוספה לשיחה",
     "add to existing dataset": "הוספה למערך נתונים קיים",
@@ -1120,12 +1261,20 @@ ${s.customCss}
     "agentic video understanding": "ניתוח סרטונים עצמאי",
     "agentic": "סוכנים",
     "agents documentation": "תיעוד הסוכנים",
+    "agents in ai studio": "סוכנים ב-AI Studio",
     "agents": "סוכנים",
     "agree to the copyright acknowledgement": "אישור הצהרת זכויות היוצרים",
+    "ai app and website templates, ready to remix": "תבניות ליישומים ולאתרים, מוכנות לרמיקס",
+    "ai ecommerce website templates": "תבניות לחנויות מקוונות",
     "ai features": "יכולות בינה מלאכותית",
+    "ai landing page templates": "תבניות לדפי נחיתה",
+    "ai portfolio website templates": "תבניות לתיקי עבודות",
+    "ai small business website templates": "תבניות אתרים לעסקים קטנים",
     "ai studio and your own apps": "ב-AI Studio וביישומים שלך",
     "ai studio applets are not currently supported in your region.": "יישומי AI Studio אינם נתמכים כרגע באזור שלך.",
     "ai studio only · api support coming soon": "ב-AI Studio בלבד · תמיכה ב-API בקרוב",
+    "ai studio quickstart": "תחילת עבודה ב-AI Studio",
+    "ai website templates": "תבניות אתרים",
     "align": "יישור",
     "all accents": "כל המבטאים",
     "all api keys restricted successfully!": "כל מפתחות ה-API הוגבלו בהצלחה!",
@@ -1165,12 +1314,19 @@ ${s.customCss}
     "already in sync with github": "מסונכרן עם GitHub",
     "already using": "כבר בשימוש",
     "american": "אמריקאי",
+    "an agency client portal for milestones, approvals, files and invoices.": "פורטל ללקוחות הסוכנות: אבני דרך, אישורים, קבצים וחשבוניות.",
     "an agent coordination error occurred. please retry your prompt.": "אירעה שגיאה בתיאום בין הסוכנים. אפשר לשלוח שוב את ההנחיה.",
     "an api key is required to access this model.": "נדרש מפתח API לשימוש במודל הזה.",
     "an api key is required. select or create one, then try again.": "נדרש מפתח API. יש לבחור או ליצור מפתח ולנסות שוב.",
     "an api key or upgraded plan is required to access this model.": "לשימוש במודל הזה נדרשים מפתח API או תוכנית משודרגת.",
     "an api key was reported as leaked. rotate or delete it.": "מפתח API דווח כדלף. יש להחליף או למחוק אותו.",
+    "an app to remove backgrounds": "יישום להסרת רקע מתמונות",
+    "an apparel store with 24 products, a lookbook, search and checkout.": "חנות בגדים עם 24 מוצרים, קטלוג, חיפוש ותשלום.",
+    "an editorial agency site with a filterable portfolio, journal and contact.": "אתר לסוכנות, עם תיק עבודות לסינון, יומן ויצירת קשר.",
+    "an electric vehicle showcase with a 16-angle turntable and configurator.": "תצוגת רכב חשמלי מ-16 זוויות, עם התאמה אישית.",
     "an hour ago": "לפני שעה",
+    "an immersive product page with webgl, scroll scenes and a configurator.": "דף מוצר סוחף עם WebGL, סצנות בגלילה והתאמה אישית.",
+    "an online store with a product gallery, cart and four-step checkout.": "חנות עם גלריית מוצרים, עגלת קניות ותשלום בארבעה שלבים.",
     "an unexpected error occurred": "אירעה שגיאה לא צפויה",
     "an update to your application is available. republish this application to update to the latest version of the application environment.": "יש עדכון ליישום. פרסום מחדש יעדכן אותו לגרסה האחרונה של סביבת היישומים.",
     "analytics": "ניתוח נתונים",
@@ -1190,6 +1346,7 @@ ${s.customCss}
     "answer out loud and get pacing notes": "תשובות בקול ומשוב על הקצב",
     "answer took too long": "התשובה התעכבה מדי",
     "answered": "נענתה",
+    "antigravity agent": "סוכן Antigravity",
     "any logs not saved to a dataset will be permanently deleted from this project. data retained separately for counter-abuse purposes remain unaffected.": "יומנים שלא נשמרו במערך נתונים יימחקו לצמיתות מהפרויקט. נתונים שנשמרים בנפרד למניעת שימוש לרעה לא יושפעו.",
     "anyone can remix your app": "כל אחד יכול ליצור רמיקס של היישום",
     "anything else to share?": "יש עוד מה להוסיף?",
@@ -1197,6 +1354,7 @@ ${s.customCss}
     "api call": "קריאת API",
     "api docs": "תיעוד ה-API",
     "api documentation": "תיעוד ה-API",
+    "api errors": "שגיאות API",
     "api event log": "יומן אירועי ה-API",
     "api key copied": "מפתח ה-API הועתק",
     "api key details": "פרטי מפתח ה-API",
@@ -1218,10 +1376,12 @@ ${s.customCss}
     "api reference version": "גרסת מדריך ה-API",
     "api reference": "מדריך ה-API",
     "api request storage enables observability (logs) and server-side state management.": "אחסון בקשות ה-API מאפשר מעקב (יומנים) וניהול מצב בצד השרת.",
+    "api troubleshooting": "פתרון בעיות ב-API",
     "api type": "סוג ה-API",
     "api usage pauses once your cap is reached. you can always come back to increase the token limit.": "השימוש ב-API מושהה כשמגיעים לתקרה. תמיד אפשר לחזור ולהגדיל אותה.",
     "app actions": "פעולות היישום",
     "app broken or errors": "היישום לא עובד או מציג שגיאות",
+    "app gallery": "גלריית יישומים",
     "app has been paused": "היישום הושהה",
     "app icon": "סמל היישום",
     "app is loading": "היישום בטעינה",
@@ -1254,7 +1414,9 @@ ${s.customCss}
     "apps or services using this key will stop working. this action cannot be undone.": "יישומים או שירותים שמשתמשים במפתח הזה יפסיקו לפעול. אי אפשר לבטל את הפעולה.",
     "apps to build": "יישומים לבנייה",
     "apps": "יישומים",
+    "architecture studio website": "אתר למשרד אדריכלים",
     "architecture": "אדריכלות",
+    "are these templates free of charge to use?": "השימוש בתבניות חינם?",
     "are you sure you want to delete this app?": "למחוק את היישום הזה?",
     "are you sure you want to delete": "למחוק את",
     "are you sure you want to discard all changes?": "לבטל את כל השינויים?",
@@ -1262,6 +1424,7 @@ ${s.customCss}
     "are you sure you want to unpublish this app? this will delete the cloud run service and the app will no longer be accessible.": "לבטל את פרסום היישום? שירות Cloud Run יימחק והיישום לא יהיה נגיש עוד.",
     "are you sure? your prompt will be permanently deleted after 30 days.": "למחוק? ההנחיה תימחק לצמיתות לאחר 30 יום.",
     "arguments": "ארגומנטים",
+    "art director portfolio": "תיק עבודות לניהול אומנותי",
     "articulate": "רהוט",
     "artifact": "תוצר",
     "artifacts grid": "רשת התוצרים",
@@ -1301,6 +1464,7 @@ ${s.customCss}
     "austrian german": "גרמנית אוסטרית",
     "authentication failed. please sign in again or check your credentials and retry.": "האימות נכשל. יש להיכנס שוב או לבדוק את פרטי הגישה ולנסות שוב.",
     "authentication": "אימות",
+    "author portfolio": "אתר לסופר",
     "authoritative": "סמכותי",
     "authorization": "הרשאה",
     "authorize with google": "אישור באמצעות Google",
@@ -1324,6 +1488,7 @@ ${s.customCss}
     "available now with your api key.": "זמין עכשיו עם מפתח ה-API שלך.",
     "available on paid google ai pro & ultra": "זמין ב-Google AI Pro ו-Ultra בתשלום",
     "available on paid google ai ultra": "זמין ב-Google AI Ultra בתשלום",
+    "available regions": "אזורים זמינים",
     "available voices": "קולות זמינים",
     "avatar": "תמונת משתמש",
     "back to agent manager": "חזרה לניהול הסוכנים",
@@ -1341,6 +1506,7 @@ ${s.customCss}
     "back to triggers": "חזרה לטריגרים",
     "back": "חזרה",
     "background color": "צבע הרקע",
+    "background execution": "הרצה ברקע",
     "background transparency mode for generated images": "שקיפות הרקע בתמונות שנוצרות",
     "background": "רקע",
     "bad response": "תשובה לא טובה",
@@ -1351,9 +1517,11 @@ ${s.customCss}
     "balance": "יתרה",
     "base agent": "סוכן בסיס",
     "batch api peak usage trends": "מגמות שיא השימוש ב-Batch API",
+    "batch api": "Batch API (עיבוד באצווה)",
     "batch enqueued tokens": "אסימונים בתור האצווה",
     "before you start building": "לפני שמתחילים לבנות",
     "below limit": "מתחת למגבלה",
+    "best practices": "המלצות עבודה",
     "better design & aesthetics": "עיצוב טוב יותר",
     "better functionality": "תפקוד טוב יותר",
     "better instruction following": "דיוק רב יותר במילוי ההנחיות",
@@ -1363,6 +1531,7 @@ ${s.customCss}
     "billing and tiers documentation": "תיעוד החיוב והרמות",
     "billing depends on the model used.": "החיוב תלוי במודל שבשימוש.",
     "billing for the gemini api is based on your payment history.": "החיוב על Gemini API מבוסס על היסטוריית התשלומים שלך.",
+    "billing info": "פרטי חיוב",
     "billing issue": "בעיה בחיוב",
     "billing permission error dialog": "שגיאה בהרשאות החיוב",
     "billing permissions": "הרשאות חיוב",
@@ -1394,30 +1563,38 @@ ${s.customCss}
     "border": "מסגרת",
     "bottom margin": "שוליים מלמטה",
     "bottom padding": "ריווח פנימי מלמטה",
+    "boutique hotel website": "אתר למלון בוטיק",
     "branch from here": "פיצול השיחה מכאן",
     "branch of": "פיצול של",
+    "brand studio website": "אתר לסטודיו למיתוג",
     "brand swag ideas": "רעיונות למוצרי מותג",
     "breadcrumb": "נתיב ניווט",
     "bridge": "מעבר",
     "briefly describe your dataset.": "תיאור קצר של מערך הנתונים.",
     "bring maps, routes, real-world places, and more to your app": "מפות, מסלולים, מקומות אמיתיים ועוד בתוך היישום",
+    "bring your ideas to life": "להפוך רעיונות למציאות",
     "bring your speech ideas to life": "רעיונות הדיבור שלך מתעוררים לחיים",
     "british": "בריטי",
     "broke existing feature": "פגע ביכולת קיימת",
+    "browse all templates": "לכל התבניות",
     "browse all": "לכל היישומים",
     "browse gallery": "עיון בגלריה",
     "browse the url context": "עיון בתוכן הכתובות",
+    "browse working websites and apps built in ai studio, and try any of them live.": "עוברים על אתרים ויישומים עובדים שנבנו ב-AI Studio, ומנסים כל אחד מהם במקום.",
     "browse": "עיון",
     "browser blocked the sign-in pop-up. allow pop-ups to send.": "הדפדפן חסם את חלון הכניסה. יש לאפשר חלונות קופצים כדי לשלוח.",
     "build a new app": "בניית יישום חדש",
     "build a playable 3d game": "בניית משחק תלת-ממדי",
+    "build a website with vibe coding": "בניית אתר בשיחה",
     "build an interactive web app": "בניית יישום אינטרנט אינטראקטיבי",
     "build app": "בניית יישום",
     "build apps with gemini": "בניית יישומים עם Gemini",
+    "build apps": "בניית יישומים",
     "build apps, review, or fix bugs": "בניית יישומים, בדיקה או תיקון באגים",
     "build chatbots, agents, and code with gemini 3": "בניית צ׳אטבוטים, סוכנים וקוד עם Gemini 3.",
     "build notifications": "התראות בנייה",
     "build one, or start from a template.": "אפשר לבנות סוכן, או להתחיל מתבנית.",
+    "build stateful, multi-turn agents with managed tool execution and history": "בניית סוכנים ששומרים את מצב השיחה, עם הרצת כלים והיסטוריה מנוהלות",
     "build with agents": "בנייה בעזרת סוכנים",
     "build with gemini anywhere": "בנייה עם Gemini מכל מקום",
     "build with the gemini api": "בנייה עם Gemini API",
@@ -1427,10 +1604,13 @@ ${s.customCss}
     "build": "בנייה",
     "builder pass doesn't cover this model. link a paid api key to continue.": "Builder Pass אינו כולל את המודל הזה. להמשך יש לקשר מפתח API בתשלום.",
     "building app": "היישום בבנייה…",
+    "building managed agents": "בניית סוכנים מנוהלים",
     "building your app": "היישום בבנייה…",
+    "building your first ai app or website takes no coding background. open any template here to try it live in your browser, or copy a prompt to build your own. when one fits your idea, sign in with google, select remix in ai studio, and tell gemini what to change.": "כדי לבנות יישום או אתר ראשון אין צורך בידע בתכנות. פותחים כל תבנית ומנסים אותה בדפדפן, או מעתיקים הנחיה ובונים מאפס. כשמוצאים תבנית מתאימה, נכנסים עם חשבון Google, בוחרים ברמיקס ב-AI Studio ואומרים ל-Gemini מה לשנות.",
     "building your world...": "העולם נבנה…",
     "built for production": "מותאם לסביבת ייצור",
     "built in": "מובנה",
+    "built with": "נבנה באמצעות",
     "built-in database, ready to use": "מסד נתונים מובנה, מוכן לשימוש",
     "built-in tools": "כלים מובנים",
     "buy credits to continue": "כדי להמשיך יש לרכוש קרדיטים.",
@@ -1440,6 +1620,7 @@ ${s.customCss}
     "by continuing, you agree to the": "המשך מהווה הסכמה ל",
     "by continuing, you agree to": "המשך מהווה הסכמה ל",
     "by others": "בידי אחרים",
+    "by publishing, you agree to": "הפרסום מהווה הסכמה ל",
     "by you": "בידי",
     "cache read": "קריאה מהמטמון",
     "cached tokens:": "אסימונים מהמטמון:",
@@ -1454,6 +1635,9 @@ ${s.customCss}
     "camera session": "פעילות עם מצלמה",
     "camera": "מצלמה",
     "campfire story": "סיפור ליד המדורה",
+    "can i add ai features to a template?": "אפשר להוסיף יכולות AI לתבנית?",
+    "can i edit or export the code later?": "אפשר לערוך או לייצא את הקוד בהמשך?",
+    "can i publish my website to a .ai.studio link?": "אפשר לפרסם את האתר בקישור ai.studio?",
     "can't find your api keys here?": "מפתחות ה-API לא מופיעים כאן?",
     "can't find your projects here?": "הפרויקטים לא מופיעים כאן?",
     "cancel and use temporary chat": "ביטול ומעבר לשיחה זמנית",
@@ -1473,11 +1657,13 @@ ${s.customCss}
     "cannot overlap with a domain that uses http headers.": "אסורה חפיפה עם דומיין שמשתמש בכותרות HTTP.",
     "cap hit": "התקרה נוצלה",
     "cap spend before going to prod": "הגבלת ההוצאה לפני המעבר לייצור",
+    "capabilities": "יכולות",
     "captions view": "תצוגת כתוביות",
     "captions": "כתוביות",
     "capture a photo or video": "צילום תמונה או סרטון",
     "card pagination": "מעבר בין כרטיסים",
     "carousel navigation": "ניווט בקרוסלה",
+    "case studies": "סיפורי מפתחים",
     "case study image": "תמונה מסיפור הלקוח",
     "casual": "יומיומי",
     "category": "קטגוריה",
@@ -1539,6 +1725,7 @@ ${s.customCss}
     "choose how you want to sync": "בחירת אופן הסנכרון",
     "choose project and api key": "בחירת פרויקט ומפתח API",
     "choose visible columns": "בחירת העמודות שיוצגו",
+    "choosing a model": "בחירת מודל",
     "chorus": "פזמון",
     "city scavenger": "חיפוש מטמון בעיר",
     "claim credits": "קבלת קרדיטים",
@@ -1550,6 +1737,7 @@ ${s.customCss}
     "clear all": "ניקוי הכול",
     "clear comparison": "ניקוי ההשוואה",
     "clear dependencies": "ניקוי הספריות",
+    "clear filter": "ניקוי הסינון",
     "clear filters": "ניקוי המסננים",
     "clear search query": "ניקוי החיפוש",
     "clear search term": "ניקוי החיפוש",
@@ -1566,6 +1754,7 @@ ${s.customCss}
     "click to enable": "לחיצה תפעיל",
     "click": "לחיצה",
     "client id": "מזהה לקוח",
+    "client portal workspace": "פורטל ללקוחות",
     "client secret": "סוד לקוח",
     "clip range": "טווח הקטע",
     "clipboard api not available": "הגישה ללוח אינה זמינה.",
@@ -1608,6 +1797,7 @@ ${s.customCss}
     "code optimizer": "ייעול קוד",
     "code search": "חיפוש קוד",
     "code": "קוד",
+    "coding agent setup": "הגדרת סוכן תכנות",
     "collaborate with the agent on an initial research plan": "גיבוש תוכנית מחקר ראשונית יחד עם הסוכן",
     "collaborative planning": "תכנון משותף",
     "collapse all folders": "כיווץ כל התיקיות",
@@ -1625,6 +1815,8 @@ ${s.customCss}
     "collapse": "כיווץ",
     "column": "עמודה",
     "combine images of flowers": "שילוב תמונות של פרחים",
+    "combine structured visual prompting with built-in ui controls to ship distinctive web interfaces.": "שילוב של הנחיות עיצוב מובנות ופקדים מוכנים ליצירת ממשקים ייחודיים.",
+    "combine tools and function calling": "שילוב כלים וקריאה לפונקציות",
     "coming soon": "בקרוב",
     "comma": "פסיק",
     "command palette": "לוח הפקודות",
@@ -1665,6 +1857,7 @@ ${s.customCss}
     "conflict": "התנגשות",
     "confusion matrix": "מטריצת בלבול",
     "connect to figma": "התחברות ל-Figma",
+    "connect your project to a github repository to push and pull commits alongside your team.": "מחברים את הפרויקט למאגר ב-GitHub ועובדים עליו יחד עם הצוות.",
     "connect": "התחברות",
     "connected as your google account.": "מחובר בחשבון Google שלך.",
     "connected to": "מחובר אל",
@@ -1685,6 +1878,7 @@ ${s.customCss}
     "content of your current prompt will be deleted, this action cannot be undone.": "תוכן ההנחיה הנוכחית יימחק. אי אפשר לבטל את הפעולה.",
     "content": "תוכן",
     "contents of your screen": "תוכן המסך",
+    "context caching": "שמירת הקשר במטמון",
     "context window usage": "ניצול חלון ההקשר",
     "context window": "חלון ההקשר",
     "continue to ai studio": "המשך ל-AI Studio",
@@ -1708,10 +1902,12 @@ ${s.customCss}
     "conversation history will carry over": "היסטוריית השיחה תעבור גם היא",
     "conversation turn navigation": "ניווט בין הודעות השיחה",
     "conversation turns": "הודעות השיחה",
+    "conversation": "שיחה",
     "conversations": "שיחות",
     "convert text to speech with lifelike realism using gemini tts": "הפיכת טקסט לדיבור מציאותי עם Gemini TTS.",
     "convert unorganized text into structured tables": "הפיכת טקסט לא מסודר לטבלאות",
     "converting": "בהמרה",
+    "cookbook": "ספר מתכונים",
     "copied conversation as markdown": "השיחה הועתקה כ-Markdown",
     "copied install command": "פקודת ההתקנה הועתקה",
     "copied link to clipboard": "הקישור הועתק ללוח",
@@ -1720,6 +1916,7 @@ ${s.customCss}
     "copy a link to a frame from figma and paste it here or your chat within ai studio build.": "יש להעתיק קישור למסגרת מ-Figma ולהדביק אותו כאן, או בשיחה בתוך AI Studio Build.",
     "copy agent id to clipboard": "העתקת מזהה הסוכן ללוח",
     "copy agent id": "העתקת מזהה הסוכן",
+    "copy agent prompt": "העתקת ההנחיה לסוכן",
     "copy api key": "העתקת מפתח ה-API",
     "copy app url": "העתקת כתובת היישום",
     "copy as markdown": "העתקה כ-Markdown",
@@ -1749,6 +1946,7 @@ ${s.customCss}
     "copy link to": "העתקת קישור אל",
     "copy link": "העתקת הקישור",
     "copy log link": "העתקת הקישור ליומן",
+    "copy model id": "העתקת מזהה המודל",
     "copy name": "העתקת השם",
     "copy of": "עותק של",
     "copy page as markdown": "העתקת הדף כ-Markdown",
@@ -1778,6 +1976,7 @@ ${s.customCss}
     "copying prompt": "ההנחיה בהעתקה…",
     "copying": "מתבצעת העתקה",
     "copyright acknowledgement dialog image": "איור בחלון זכויות היוצרים",
+    "core capabilities": "יכולות ליבה",
     "core feature": "יכולת מרכזית",
     "cost estimation": "הערכת עלות",
     "costs take a few hours to show up, and might take longer than 24 hours.": "העלויות מופיעות לאחר כמה שעות, ולעיתים לאחר יותר מ-24 שעות.",
@@ -1888,6 +2087,7 @@ ${s.customCss}
     "custom tools": "כלים מותאמים",
     "custom vocabulary": "אוצר מילים מותאם",
     "custom": "מותאם אישית",
+    "customer success dashboard": "לוח הצלחת לקוחות",
     "customize google sign-in screen below:": "התאמת מסך הכניסה עם Google:",
     "daily at 9:00 am": "כל יום בשעה 9:00",
     "daily at midnight": "כל יום בחצות",
@@ -1908,10 +2108,12 @@ ${s.customCss}
     "deadpan": "ללא הבעה",
     "debug options (internal only)": "אפשרויות ניפוי באגים (פנימי בלבד)",
     "debug options": "אפשרויות ניפוי באגים",
+    "decisions": "החלטות",
     "deep pitch": "גובה צליל עמוק",
     "deep reasoning for complex builds": "חשיבה מעמיקה לבניות מורכבות",
     "deep reasoning that moves fast": "חשיבה מעמיקה ומהירה",
     "deep reasoning, math analysis, and multi-step coding.": "חשיבה מעמיקה, ניתוח מתמטי ותכנות רב-שלבי.",
+    "deep research agent": "סוכן מחקר מעמיק",
     "default (from base agent)": "ברירת מחדל (מסוכן הבסיס)",
     "default project": "פרויקט ברירת המחדל",
     "default to fullscreen": "פתיחה במסך מלא כברירת מחדל",
@@ -1960,6 +2162,7 @@ ${s.customCss}
     "deploy an agent from the playground or create one in the workbench.": "אפשר לפרוס סוכן מסביבת הניסוי, או ליצור סוכן בסדנת העבודה.",
     "deployment failed": "הפריסה נכשלה",
     "deployment failed:": "הפריסה נכשלה:",
+    "deprecations": "תכונות שהופסקו",
     "describe a design or just hit generate": "אפשר לתאר עיצוב, או פשוט ללחוץ על ״יצירה״",
     "describe a world and its sounds": "תיאור של עולם ושל הצלילים בו",
     "describe an app and build writes, runs and deploys it for you.": "מתארים יישום, והמערכת כותבת, מריצה ומפרסמת אותו.",
@@ -1979,6 +2182,7 @@ ${s.customCss}
     "describe what worked well, what failed, or what the agent should have done instead...": "מה עבד היטב, מה נכשל, או מה הסוכן היה צריך לעשות במקום…",
     "describe what you want to build": "מה כדאי לבנות?",
     "describe your app": "תיאור היישום",
+    "describe your changes": "מתארים את השינויים",
     "describe your icon (optional)": "תיאור הסמל (לא חובה)",
     "describe your idea in a sentence or two": "תיאור הרעיון במשפט או שניים",
     "describe your music...": "תיאור המנגינה…",
@@ -1988,6 +2192,7 @@ ${s.customCss}
     "deselect": "ביטול הבחירה",
     "design a social media platform api": "תכנון API לרשת חברתית",
     "design a structured table": "תכנון טבלה מסודרת",
+    "design ui with google ai studio": "עיצוב ממשק ב-Google AI Studio",
     "design": "עיצוב",
     "designs": "עיצובים",
     "desktop": "מחשב",
@@ -2003,6 +2208,7 @@ ${s.customCss}
     "developer instructions": "הנחיות מפתח",
     "developer mode": "מצב מפתח",
     "developer quickstart": "התחלה מהירה למפתחים",
+    "developer stories": "סיפורי מפתחים",
     "device": "מכשיר",
     "dice probability": "הסתברות בקוביות",
     "did not save changes": "השינויים לא נשמרו",
@@ -2036,6 +2242,7 @@ ${s.customCss}
     "dismissed without answering": "נסגר ללא מענה",
     "dismissed": "נסגרה",
     "display name": "שם לתצוגה",
+    "do i need to know how to code?": "צריך לדעת לתכנת?",
     "do more in ai studio": "עוד אפשרויות ב-AI Studio",
     "do not include personal, sensitive, or confidential information. do not share a dataset with google if your api client is available to end users in eea, switzerland, or the uk": "אין לכלול מידע אישי, רגיש או סודי. אין לשתף מערך נתונים עם Google אם לקוח ה-API שלך זמין למשתמשי קצה באזור הכלכלי האירופי, בשווייץ או בבריטניה",
     "do not include personal, sensitive, or confidential information.": "אין לכלול מידע אישי, רגיש או סודי.",
@@ -2043,9 +2250,11 @@ ${s.customCss}
     "doc": "מסמך",
     "docker setup": "הגדרת Docker",
     "docs": "תיעוד",
+    "documentation filter": "סינון התיעוד",
     "documentation for gemini api billing": "תיעוד החיוב ב-Gemini API",
     "documentation for gemini api logs": "תיעוד יומני Gemini API",
     "documentation policy": "מדיניות התיעוד",
+    "documentation sections": "פרקי התיעוד",
     "documentation": "תיעוד",
     "documents": "מסמכים",
     "domain & url": "דומיין וכתובת",
@@ -2081,6 +2290,7 @@ ${s.customCss}
     "drive permission is required to save your conversations": "כדי לשמור שיחות נדרשת הרשאה ל-Drive.",
     "drive redirect removed": "ההפניה מ-Drive הוסרה",
     "drop files here": "אפשר לשחרר כאן קבצים",
+    "dropdown to allow users to switch between different interactions and generatecontent api documentation": "מעבר בין התיעוד של Interactions API לתיעוד של generateContent API",
     "duplicate": "שכפול",
     "duration is not customizable for video editing": "בעריכת סרטון אי אפשר לקבוע את המשך",
     "duration of the generated video in seconds": "משך הסרטון שנוצר, בשניות",
@@ -2106,6 +2316,9 @@ ${s.customCss}
     "e.g. summarize yesterday's top issues and create tickets for any critical bugs.": "לדוגמה: סיכום התקלות העיקריות מאתמול ופתיחת כרטיסים לבאגים קריטיים.",
     "echo audio when the target language is spoken": "השמעה חוזרת כשהדיבור הוא כבר בשפת היעד",
     "echo target language": "השמעת שפת היעד",
+    "ecommerce storefront template": "תבנית: חנות מקוונת",
+    "ecommerce storefront": "חנות מקוונת",
+    "ecommerce": "מסחר מקוון",
     "edit an image": "עריכת תמונה",
     "edit app name and description": "עריכת השם והתיאור של היישום",
     "edit credential": "עריכת פרטי הגישה",
@@ -2143,8 +2356,11 @@ ${s.customCss}
     "editing file": "הקובץ בעריכה",
     "editor settings": "הגדרות העורך",
     "editor": "עריכה",
+    "editorial fashion store": "חנות בגדים מעוצבת",
+    "electric car showcase": "תצוגת רכב חשמלי",
     "email address": "כתובת דוא״ל",
     "email": "דוא״ל",
+    "embeddings": "הטמעות (Embeddings)",
     "empathetic": "אמפתי",
     "empty": "ריק",
     "emulator is no longer available": "האמולטור אינו זמין עוד",
@@ -2223,6 +2439,7 @@ ${s.customCss}
     "environment is read-only": "הסביבה לקריאה בלבד",
     "environment variable": "משתנה סביבה",
     "environment": "סביבה",
+    "environments": "סביבות",
     "error copying to clipboard": "שגיאה בהעתקה ללוח",
     "error loading apps": "שגיאה בטעינת היישומים",
     "error loading data": "שגיאה בטעינת הנתונים",
@@ -2233,6 +2450,8 @@ ${s.customCss}
     "even more reasoning depth for complex tasks": "עומק חשיבה רב יותר למשימות מורכבות",
     "even": "אחיד",
     "event filter": "סינון אירועים",
+    "event landing page template": "תבנית: דף נחיתה לאירוע",
+    "event landing page": "דף נחיתה לאירוע",
     "event source": "מקור האירוע",
     "every 1 minute": "בכל דקה",
     "every day": "כל יום",
@@ -2258,6 +2477,7 @@ ${s.customCss}
     "execution settings": "הגדרות הביצוע",
     "execution timeout (seconds, 1–600)": "זמן קצוב לביצוע (בשניות, 1–600)",
     "execution timeout": "זמן קצוב לביצוע",
+    "executive analytics dashboard": "לוח ניתוח להנהלה",
     "existing app": "יישום קיים",
     "existing": "קיים",
     "exit design preview": "יציאה מתצוגת העיצוב",
@@ -2291,6 +2511,7 @@ ${s.customCss}
     "expires in": "התוקף פג בעוד",
     "expires on": "התוקף פג ב",
     "expires:": "תפוגה:",
+    "explain how a neural network learns, in three short steps a 12 year old would get.": "הסבר איך רשת נוירונים לומדת, בשלושה שלבים קצרים שגם ילד בן 12 יבין.",
     "explain how ai works in a few words": "הסבר קצר על אופן הפעולה של בינה מלאכותית",
     "explain what was good, what was bad, or what was missing.": "מה היה טוב, מה לא היה טוב, או מה היה חסר.",
     "explore ai studio": "היכרות עם AI Studio",
@@ -2300,8 +2521,10 @@ ${s.customCss}
     "explore models": "היכרות עם המודלים",
     "explore other models in the playground": "היכרות עם מודלים נוספים בסביבת הניסוי",
     "explore our text to speech and music generation models": "היכרות עם המודלים לדיבור וליצירת מוזיקה.",
+    "explore showcase": "לכל הסיפורים",
     "explore text to speech": "היכרות עם המרת טקסט לדיבור",
     "explore the gallery": "עיון בגלריה",
+    "explore the latest models from google deepmind": "היכרות עם המודלים החדשים של Google DeepMind",
     "explore the latest models in the playground": "היכרות עם המודלים החדשים בסביבת הניסוי",
     "explore": "עיון",
     "explored codebase": "הקוד נסרק",
@@ -2312,6 +2535,7 @@ ${s.customCss}
     "export to drive": "ייצוא ל-Drive",
     "export": "ייצוא",
     "expression tags": "תגי הבעה",
+    "extensible function calling and native tool support, including search and maps grounding": "קריאה לפונקציות ותמיכה מובנית בכלים, כולל ביסוס על חיפוש Google ועל מפות Google",
     "external service connectors available to your agent": "מחברים לשירותים חיצוניים שזמינים לסוכן",
     "extra high": "גבוהה במיוחד",
     "extract price from a string and format it as json": "חילוץ מחיר מטקסט ועיצובו כ-JSON",
@@ -2373,6 +2597,7 @@ ${s.customCss}
     "feedback categories": "קטגוריות המשוב",
     "feedback comment text area": "שדה להערות המשוב",
     "feedback for evals and prompt optimization": "משוב לצורך הערכה ושיפור ההנחיות",
+    "feedback information": "מידע על משוב",
     "feedback rating": "דירוג המשוב",
     "feedback": "משוב",
     "feminine": "נשי",
@@ -2388,6 +2613,7 @@ ${s.customCss}
     "figma account": "חשבון Figma",
     "file content": "תוכן הקובץ",
     "file explorer": "סייר הקבצים",
+    "file input": "קלט מקבצים",
     "file list copied to clipboard": "רשימת הקבצים הועתקה ללוח",
     "file location": "מיקום הקובץ",
     "file name": "שם הקובץ",
@@ -2418,6 +2644,7 @@ ${s.customCss}
     "filter credentials by status": "סינון פרטי הגישה לפי מצב",
     "filter credentials by type": "סינון פרטי הגישה לפי סוג",
     "filter credits": "סינון קרדיטים",
+    "filter documentation": "סינון התיעוד",
     "filter expected value": "הערך הצפוי בסינון",
     "filter json path": "נתיב JSON לסינון",
     "filter label": "שם המסנן",
@@ -2449,10 +2676,12 @@ ${s.customCss}
     "first opened": "נפתח לראשונה",
     "first page": "העמוד הראשון",
     "first-party project has higher quota allocations": "לפרויקט של Google יש הקצאות מכסה גבוהות יותר",
+    "fit it to my product": "התאמה למוצר שלי",
     "fix it": "תיקון",
     "fix the errors in the app": "תיקון השגיאות ביישום",
     "fix": "תיקון",
     "fixing errors...": "השגיאות בתיקון…",
+    "flex inference": "הרצה גמישה (Flex)",
     "flower bouquet": "זר פרחים",
     "flower": "פרחים",
     "focus input": "מעבר לשדה הכתיבה",
@@ -2486,6 +2715,7 @@ ${s.customCss}
     "frame rate of the videos": "קצב הפריימים של הסרטונים",
     "frame rate": "קצב פריימים",
     "framework": "תשתית",
+    "frameworks": "מסגרות פיתוח",
     "free api key and quickstart code": "מפתח API בחינם וקוד להתחלה מהירה",
     "free option": "אפשרות חינמית",
     "free requests": "בקשות ללא תשלום",
@@ -2511,6 +2741,7 @@ ${s.customCss}
     "full access": "גישה מלאה",
     "full outage": "תקלה מלאה",
     "full screen": "מסך מלא",
+    "full-duplex (gemini live duplex 1)": "שיחה דו־כיוונית (Gemini Live Duplex 1)",
     "fullscreen": "מסך מלא",
     "function call has been cancelled": "קריאת הפונקציה בוטלה",
     "function call": "קריאה לפונקציה",
@@ -2549,6 +2780,7 @@ ${s.customCss}
     "gemini rewrote significant parts of the codebase to ensure compatibility with google ai studio.": "Gemini כתב מחדש חלקים ניכרים מהקוד כדי להתאימו ל-Google AI Studio.",
     "gemini speech generation": "יצירת דיבור עם Gemini",
     "gemma models": "מודלי Gemma",
+    "genai sdks": "ערכות פיתוח GenAI",
     "general access": "גישה כללית",
     "general information": "מידע כללי",
     "generate a confusion matrix in python": "יצירת מטריצת בלבול ב-Python",
@@ -2591,6 +2823,7 @@ ${s.customCss}
     "german": "גרמנית",
     "get a free api key and make your first call in minutes.": "מפתח API בחינם וקריאה ראשונה בתוך דקות.",
     "get a google ai plan": "הצטרפות לתוכנית Google AI",
+    "get an api key": "קבלת מפתח API",
     "get api key": "קבלת מפתח API",
     "get code": "קבלת קוד",
     "get full access": "גישה מלאה",
@@ -2614,6 +2847,7 @@ ${s.customCss}
     "github & google ai studio are currently in sync": "GitHub ו-Google AI Studio מסונכרנים",
     "github account": "חשבון GitHub",
     "github sync": "סנכרון עם GitHub",
+    "give it a minimal look": "מראה מינימלי",
     "give thumbs down for output": "דירוג שלילי לפלט",
     "give thumbs down for row": "דירוג שלילי לשורה",
     "give thumbs up for output": "דירוג חיובי לפלט",
@@ -2621,6 +2855,7 @@ ${s.customCss}
     "give your agent persona, instructions, and guardrails (e.g. you are a helpful assistant...)": "כאן מגדירים לסוכן אופי, הנחיות וגבולות (לדוגמה: עליך לשמש עוזר מועיל…)",
     "give your coding agent gemini api skills": "הוספת מיומנויות Gemini API לסוכן הקוד שלך",
     "gives the model a contextual starting point, so the voice enters the scene naturally.": "נותן למודל נקודת פתיחה, כך שהקול ישתלב בסצנה בטבעיות.",
+    "glowing physical orange neon glass sign reading gemini 4 neon": "שלט ניאון כתום זוהר עם הכיתוב Gemini 4 Neon",
     "go back": "חזרה",
     "go further with ai studio": "עוד אפשרויות עם AI Studio",
     "go to ai studio": "מעבר ל-AI Studio",
@@ -2648,9 +2883,11 @@ ${s.customCss}
     "google ai studio app has no difference with the original repository. you can link the repository without pushing changes.": "אין הבדל בין היישום ב-Google AI Studio למאגר המקורי. אפשר לקשר את המאגר בלי לדחוף שינויים.",
     "google ai studio does not show all your cloud projects. to import them, search by name or project id.": "‏Google AI Studio אינו מציג את כל פרויקטי Cloud שלך. כדי לייבא פרויקט יש לחפש לפי שם או מזהה.",
     "google ai studio github app": "יישום GitHub של Google AI Studio",
+    "google ai studio is where you explore every google deepmind model, turn a prompt into a working app, and get the key and code to put it in production.": "ב-Google AI Studio אפשר להכיר את כל המודלים של Google DeepMind, להפוך הנחיה ליישום עובד, ולקבל את המפתח ואת הקוד שדרושים להשקה.",
     "google ai studio large logo": "הלוגו של Google AI Studio",
     "google ai studio logo": "הלוגו של Google AI Studio",
     "google ai studio supports": "‏Google AI Studio תומך ביישומי",
+    "google ai studio uses cookies from google to deliver and enhance the quality of its services and to analyze traffic.": "Google AI Studio משתמש בקובצי Cookie של Google כדי לספק את השירותים, לשפר את איכותם ולנתח את התנועה באתר.",
     "google calendar": "יומן Google",
     "google cloud project": "פרויקט Google Cloud",
     "google cloud terms of service": "תנאי השימוש של Google Cloud",
@@ -2668,6 +2905,7 @@ ${s.customCss}
     "googler tools": "כלים לעובדי Google",
     "googler-only internal debug": "ניפוי באגים פנימי של Google",
     "got it": "הבנתי",
+    "graphic designer portfolio": "תיק עבודות לעיצוב גרפי",
     "gravelly": "מחוספס",
     "great ui & design": "ממשק ועיצוב מצוינים",
     "green channel": "ערוץ ירוק",
@@ -2683,7 +2921,9 @@ ${s.customCss}
     "grounding with google search": "ביסוס על חיפוש Google",
     "grounding": "ביסוס",
     "group by": "קיבוץ לפי",
+    "guide": "מדריך",
     "guided tour": "סיור מודרך",
+    "guides": "מדריכים",
     "harassment": "הטרדה",
     "harmful or offensive": "מזיק או פוגעני",
     "has an active builder pass. to set up billing, select or create a separate project.": "כולל Builder Pass פעיל. כדי להגדיר חיוב יש לבחור או ליצור פרויקט נפרד.",
@@ -2695,6 +2935,7 @@ ${s.customCss}
     "hebrew": "עברית",
     "height": "גובה",
     "help improve gemini": "לעזור לשפר את Gemini",
+    "help me design my dream garden": "עזרה בתכנון גינת החלומות שלי",
     "help us improve gemini in ai studio build.": "עזרה בשיפור Gemini ב-AI Studio Build.",
     "help us improve": "לעזור לנו להשתפר",
     "helpful?": "האם זה עזר?",
@@ -2721,6 +2962,8 @@ ${s.customCss}
     "high pitch": "גובה צליל גבוה",
     "high quality image generation": "יצירת תמונות באיכות גבוהה",
     "high": "גבוהה",
+    "high-fidelity video generation": "יצירת סרטונים באיכות גבוהה",
+    "high-quality image generation": "יצירת תמונות באיכות גבוהה",
     "higher pitch": "גובה צליל גבוה יותר",
     "higher plan limits": "מגבלות גבוהות יותר בתוכנית",
     "higher rate limits": "מגבלות קצב גבוהות יותר",
@@ -2734,9 +2977,15 @@ ${s.customCss}
     "hold to talk": "לחיצה ממושכת כדי לדבר",
     "hold v to talk": "החזקת V לדיבור",
     "home": "בית",
+    "hooks": "נקודות חיבור (Hooks)",
     "how api keys are handled when sharing.": "איך מטפלים במפתחות API בעת שיתוף.",
     "how are secrets handled when sharing?": "איך מטפלים בסודות בעת שיתוף?",
+    "how developers build with gemini api": "איך מפתחים בונים עם Gemini API",
+    "how it works": "איך זה עובד",
+    "how neural networks learn": "איך רשתות נוירונים לומדות",
     "how should we update this plan?": "איך לעדכן את התוכנית?",
+    "how to build a website from a template": "איך בונים אתר מתבנית",
+    "how to build an ai app or website from a starter template": "איך בונים יישום או אתר מתבנית",
     "how to enable oauth manually": "איך מפעילים OAuth ידנית",
     "how to resolve": "איך פותרים",
     "http headers are not allowed on overlapping domains": "אי אפשר להשתמש בכותרות HTTP בדומיינים חופפים",
@@ -2825,6 +3074,7 @@ ${s.customCss}
     "individual customer availability may vary depending on billing status and surface used: free tier, billed tier, as well as the chosen model and api features in use.": "הזמינות עשויה להשתנות בין לקוחות לפי מצב החיוב והמוצר שבשימוש: רמה חינמית או בתשלום, המודל שנבחר ויכולות ה-API שבשימוש.",
     "info on publishing": "מידע על פרסום",
     "info on sharing": "מידע על שיתוף",
+    "information": "מידע",
     "informative": "מסביר",
     "initial prompt": "הנחיה ראשונית",
     "initialization timed out. please try again.": "זמן ההפעלה פג. אפשר לנסות שוב.",
@@ -2886,8 +3136,11 @@ ${s.customCss}
     "interactions will appear here when this agent processes requests via the api.": "כשהסוכן יטפל בבקשות דרך ה-API, האינטראקציות יופיעו כאן.",
     "interactions": "אינטראקציות",
     "interactive card stack preview": "תצוגה מקדימה של ערימת כרטיסים אינטראקטיבית",
+    "interactive data dashboard": "לוח נתונים אינטראקטיבי",
     "interactive mood dj": "תקליטן אינטראקטיבי",
     "interactive video": "סרטון אינטראקטיבי",
+    "interior architect portfolio template": "תבנית: תיק עבודות לאדריכלות פנים",
+    "interior architect portfolio": "תיק עבודות לאדריכלות פנים",
     "internal error": "שגיאה פנימית",
     "internal search": "חיפוש פנימי",
     "internal": "פנימי",
@@ -2928,6 +3181,7 @@ ${s.customCss}
     "keys": "מפתחות",
     "knowledge cutoff:": "הידע מעודכן עד:",
     "korean": "קוריאנית",
+    "landing pages": "דפי נחיתה",
     "language": "שפה",
     "large view": "תצוגה גדולה",
     "last 28 days": "28 הימים האחרונים",
@@ -2944,9 +3198,11 @@ ${s.customCss}
     "launch page with waitlist": "דף השקה עם רשימת המתנה",
     "launch!": "הפעלה!",
     "launch": "הפעלה",
+    "learn as you build": "ללמוד תוך כדי בנייה",
     "learn more about account verification": "מידע נוסף על אימות חשבונות",
     "learn more about automatic caching (opens in new tab)": "מידע נוסף על שמירה אוטומטית במטמון (נפתח בכרטיסייה חדשה)",
     "learn more about google search suggestions": "מידע נוסף על הצעות החיפוש של Google",
+    "learn more about how google uses cookies. opens in a new tab.": "מידע נוסף על השימוש של Google בקובצי Cookie. נפתח בלשונית חדשה.",
     "learn more about model selection (opens in new tab)": "מידע נוסף על בחירת מודל (נפתח בלשונית חדשה)",
     "learn more about project verification": "מידע נוסף על אימות פרויקטים",
     "learn more about the logs policy": "מידע נוסף על מדיניות היומנים",
@@ -2983,6 +3239,7 @@ ${s.customCss}
     "lets gemini send audio and video when speech is not detected": "שליחת שמע ווידאו ל-Gemini גם כשלא מזוהה דיבור",
     "lets gemini use code to solve complex tasks": "מאפשר ל-Gemini להשתמש בקוד לפתרון משימות מורכבות",
     "lets you define functions that gemini can call": "מאפשר להגדיר פונקציות ש-Gemini יכול לקרוא להן",
+    "libraries": "ספריות",
     "light": "בהירה",
     "like nano banana and omni": "כגון Nano Banana ו-Omni",
     "like nano banana pro and omni": "כגון Nano Banana Pro ו-Omni",
@@ -3007,6 +3264,7 @@ ${s.customCss}
     "link repository": "קישור מאגר",
     "link to app": "קישור ליישום",
     "link to figma frame": "קישור למסגרת ב-Figma",
+    "link to infographic": "מקישור לאינפוגרפיקה",
     "link your api key": "קישור מפתח ה-API",
     "linking repository and pushing changes": "קישור המאגר ודחיפת השינויים",
     "linking repository": "קישור המאגר",
@@ -3015,6 +3273,7 @@ ${s.customCss}
     "listening (ignoring noise)": "בהאזנה (מתעלם מרעש)",
     "listening (waiting for input)": "בהאזנה (ממתין לקלט)",
     "listening": "בהאזנה",
+    "live transcription": "תמלול חי",
     "live translation": "תרגום חי",
     "live voice": "קול חי",
     "live": "שידור חי",
@@ -3067,6 +3326,8 @@ ${s.customCss}
     "logs are automatically deleted after 55 days (default) or when the storage limit is reached, whichever comes first. you can now change the default retention timeframe in your log settings.": "היומנים נמחקים אוטומטית לאחר 55 ימים (ברירת המחדל) או כשמגיעים למגבלת האחסון, לפי המוקדם. אפשר לשנות את משך השמירה בהגדרות היומן.",
     "logs will be available for up to 55 days before they expire. to keep logs for longer, you can create a custom dataset that will be retained until you delete it.": "היומנים נשמרים עד 55 ימים. לשמירה ארוכה יותר אפשר ליצור מערך נתונים, שיישמר עד למחיקתו.",
     "logs": "יומנים",
+    "long context": "הקשר ארוך",
+    "long decode": "פלט ארוך",
     "look around": "מבט סביב",
     "look back at everything you built, shipped, and explored in google ai studio in 2026. sign in to open your interactive 3d builder passport.": "מבט לאחור על כל מה שבנית, פרסמת וגילית ב-Google AI Studio בשנת 2026. כדי לפתוח את דרכון הבנייה התלת-ממדי יש להיכנס לחשבון.",
     "look down (down arrow)": "מבט למטה (חץ למטה)",
@@ -3087,14 +3348,20 @@ ${s.customCss}
     "make changes with nano banana": "עריכה באמצעות Nano Banana",
     "make changes, add new features, ask for anything": "שינויים, יכולות חדשות, או כל בקשה אחרת",
     "make internal": "הפיכה לפנימי",
+    "make it a coffee shop": "להפוך לבית קפה",
+    "make it for a photographer": "התאמה לצילום",
+    "make it my event": "האירוע שלי",
+    "make it my restaurant": "המסעדה שלי",
     "make property a single value": "הפיכת המאפיין לערך יחיד",
     "make property an array": "הפיכת המאפיין למערך",
     "make public": "הפיכה לציבורי",
     "make sure you have the necessary rights to any images you upload, including images of minors. don't generate content that infringes on others' rights, including content that deceives, harasses, or harms. when using gemini, you must comply with google's": "יש לוודא שיש לך זכויות בתמונות שמועלות, ובכלל זה תמונות של קטינים. אין ליצור תוכן שפוגע בזכויות אחרים, לרבות תוכן מטעה, מטריד או מזיק. השימוש ב-Gemini כפוף ל",
     "make this an app": "הפיכה ליישום",
     "make your first api call": "הקריאה הראשונה ל-API",
+    "make your first gemini api request in about a minute": "בקשה ראשונה ל-Gemini API בתוך כדקה",
     "manage api key and options": "ניהול מפתח ה-API והאפשרויות",
     "manage api key": "ניהול מפתח ה-API",
+    "manage api keys and monitor resource usage in one place": "ניהול מפתחות API ומעקב אחר השימוש במקום אחד",
     "manage billing": "ניהול החיוב",
     "manage calendars": "ניהול יומנים",
     "manage contacts": "ניהול אנשי קשר",
@@ -3150,10 +3417,12 @@ ${s.customCss}
     "microphone input is not supported in this browser": "הדפדפן אינו תומך בקלט ממיקרופון.",
     "microphone was disconnected": "המיקרופון נותק.",
     "microphone": "מיקרופון",
+    "mid-conversation system instructions": "הנחיות מערכת באמצע שיחה",
     "middle pitch": "גובה בינוני",
     "migrate app": "העברת היישום",
     "migrate your app to the new ai studio build": "העברת היישום ל-AI Studio Build החדש",
     "migrating your app": "היישום מועבר",
+    "migration": "מעבר גרסה",
     "minimal": "מזערית",
     "minimap": "מפה מוקטנת",
     "minute past the hour": "הדקה בתוך השעה",
@@ -3266,6 +3535,7 @@ ${s.customCss}
     "new repository name": "שם המאגר החדש",
     "new session": "פעילות חדשה",
     "new sessions available. click to refresh.": "יש פעילויות חדשות. לחיצה תרענן.",
+    "new to vibe coding? read the guide": "פעם ראשונה בתכנות בשיחה? למדריך",
     "new voice": "קול חדש",
     "new world": "עולם חדש",
     "new! automatic deletion of logs": "חדש! מחיקה אוטומטית של יומנים",
@@ -3287,6 +3557,7 @@ ${s.customCss}
     "next suggestion": "ההצעה הבאה",
     "next tip": "העצה הבאה",
     "next": "הבא",
+    "next-generation video editing and creation": "הדור הבא של עריכת סרטונים ויצירתם",
     "no access to drive": "אין גישה ל-Drive",
     "no active credit offers were found for your account.": "לא נמצאו הצעות קרדיט פעילות לחשבון שלך.",
     "no active credits": "אין קרדיטים פעילים",
@@ -3399,6 +3670,7 @@ ${s.customCss}
     "no voices match your search.": "אין קולות שמתאימים לחיפוש.",
     "no": "לא",
     "no, not made to parity with mock": "לא, התוצאה אינה תואמת לעיצוב",
+    "no. start from a working template, describe what you want in plain english, and gemini updates the site for you. every code file is still there to view, edit, or export whenever you want.": "לא. מתחילים מתבנית עובדת, מתארים במילים פשוטות מה רוצים, ו-Gemini מעדכן את האתר. כל קובצי הקוד זמינים תמיד לצפייה, לעריכה ולייצוא.",
     "none (this is an invalid argument)": "ללא (ארגומנט לא תקין)",
     "none (unassigned)": "ללא (לא משויך)",
     "none / custom": "ללא / מותאם אישית",
@@ -3419,6 +3691,7 @@ ${s.customCss}
     "note": "הערה",
     "nothing here yet": "אין כאן עדיין דבר",
     "nothing to clear yet": "אין עדיין מה לנקות",
+    "nothing to connect. runs in the browser.": "אין צורך בחיבורים. פועל בדפדפן.",
     "notified user": "נשלחה הודעה",
     "notifying user": "שליחת הודעה",
     "now available in google ai pro": "זמין עכשיו ב-Google AI Pro",
@@ -3435,7 +3708,9 @@ ${s.customCss}
     "oauth 2.0 client secret (optional)": "סוד לקוח OAuth 2.0 (לא חובה)",
     "objects": "חפצים",
     "off": "כבוי",
+    "official sdks for python, javascript, go, java, and c++": "ערכות פיתוח רשמיות ל-Python‏, JavaScript‏, Go‏, Java ו-C++",
     "ok": "אישור",
+    "ok, got it": "הבנתי",
     "older": "קודמים",
     "on chart": "על התרשים",
     "on days": "בימים",
@@ -3483,6 +3758,7 @@ ${s.customCss}
     "open tools menu, 1 tool active": "פתיחת תפריט הכלים, כלי אחד פעיל",
     "open usage policy": "פתיחת מדיניות השימוש",
     "open": "פתיחה",
+    "openai compatibility": "תאימות ל-OpenAI",
     "openapi schema object": "אובייקט סכמה של OpenAPI",
     "opening ai studio": "AI Studio נפתח",
     "opening shared builder passport": "דרכון הבנייה המשותף נפתח",
@@ -3490,6 +3766,7 @@ ${s.customCss}
     "operator": "אופרטור",
     "opt in to receive news, offers, promotions, and updates about google ai.": "הצטרפות לקבלת חדשות, הטבות, מבצעים ועדכונים על Google AI.",
     "opt out": "ביטול ההשתתפות",
+    "optimization": "ייעול",
     "optimize my app's firestore usage": "ייעול השימוש ב-Firestore ביישום",
     "optimize": "ייעול",
     "optimized for fastest response and lowest cost": "מותאם לתשובה מהירה ולעלות נמוכה",
@@ -3512,6 +3789,7 @@ ${s.customCss}
     "our agentic development platform": "פלטפורמת הפיתוח מבוססת הסוכנים שלנו",
     "our latest image model. try it now": "מודל התמונות החדש שלנו. להתנסות עכשיו.",
     "our latest model. try it now": "המודל החדש שלנו. להתנסות עכשיו.",
+    "our most capable reasoning model": "מודל החשיבה החזק ביותר שלנו",
     "our policies": "כללי המדיניות שלנו",
     "our sota agent for long-running context gathering & synthesis tasks, optimized for maximum search exhaustiveness and report comprehensiveness.": "הסוכן המתקדם ביותר לאיסוף ולסיכום מידע לאורך זמן, עם חיפוש ממצה ודוחות מקיפים.",
     "outbound internet access is disabled for this sandbox environment.": "הגישה לאינטרנט כבויה בארגז החול הזה.",
@@ -3522,6 +3800,7 @@ ${s.customCss}
     "outbound network rules table": "טבלת כללי הרשת היוצאת",
     "outbound network rules": "כללי רשת יוצאת",
     "outbound network": "רשת יוצאת",
+    "outbound sales and lead enrichment": "מכירות יזומות והעשרת לידים",
     "outline a slide deck": "תכנון מצגת",
     "output format that the model should generate": "תבנית הפלט שהמודל ייצור",
     "output format": "תבנית הפלט",
@@ -3564,6 +3843,8 @@ ${s.customCss}
     "parameters": "פרמטרים",
     "parisian french": "צרפתית פריזאית",
     "partial outage": "תקלה חלקית",
+    "partner and library integrations": "שילוב עם שותפים וספריות",
+    "parts of the demo": "חלקי ההדגמה",
     "pass": "עבר",
     "past incidents": "תקלות קודמות",
     "paste api key here": "הדבקת מפתח ה-API כאן",
@@ -3608,6 +3889,8 @@ ${s.customCss}
     "pick a model to see it run": "בוחרים מודל ורואים אותו פועל",
     "pick a result to continue": "להמשך יש לבחור תוצאה",
     "pick a service, day, and time slot": "בחירת שירות, יום ושעה",
+    "pick a template": "בוחרים תבנית",
+    "pick a working website or app, customize it with gemini, and publish it live to a .ai.studio link.": "בוחרים אתר או יישום עובד, מתאימים אותו בעזרת Gemini ומפרסמים בקישור ai.studio.",
     "pick an option to preview": "בחירת אפשרות לתצוגה מקדימה",
     "pick files from google drive": "בחירת קבצים מ-Google Drive",
     "pick from google drive": "בחירה מ-Google Drive",
@@ -3615,8 +3898,10 @@ ${s.customCss}
     "pin app": "הצמדת היישום",
     "pin": "הצמדה",
     "pinned": "מוצמדים",
+    "pioneering the next wave of filmmaking with the gemini api": "הגל הבא של יצירת סרטונים בעזרת Gemini API",
     "plain text": "טקסט פשוט",
     "plan": "תוכנית",
+    "plans and access": "מסלולים וגישה",
     "plant care": "טיפול בצמחים",
     "platform building": "בניית פלטפורמה",
     "platform instructions (system)": "הנחיות פלטפורמה (SYSTEM)",
@@ -3627,6 +3912,7 @@ ${s.customCss}
     "play video": "הפעלת הסרטון",
     "play voice sample": "האזנה לדוגמת הקול",
     "play": "הפעלה",
+    "playground quickstart": "תחילת עבודה בסביבת הניסוי",
     "playground": "סביבת ניסוי",
     "please contact the app owner": "יש לפנות לבעלי היישום",
     "please enter a valid url": "יש להזין כתובת תקינה",
@@ -3644,6 +3930,9 @@ ${s.customCss}
     "plot trigonometric graph": "גרף טריגונומטרי",
     "podcast transcript": "תמליל של פודקאסט",
     "podcast": "פודקאסט",
+    "point and speak editor": "עורך בהצבעה ובדיבור",
+    "policies": "מדיניות",
+    "portfolios": "תיקי עבודות",
     "portuguese": "פורטוגזית",
     "premium models": "מודלים מתקדמים",
     "preparing bundle...": "הכנת החבילה…",
@@ -3687,9 +3976,11 @@ ${s.customCss}
     "pricing & limits": "מחירים ומגבלות",
     "pricing is based on the configured model": "המחיר נקבע לפי המודל שהוגדר.",
     "pricing page": "דף המחירים",
+    "pricing": "תמחור",
     "primary language": "שפה עיקרית",
     "print and hero assets": "להדפסה ולתמונות ראשיות",
     "priority / tier visibility": "תצוגה לפי עדיפות / רמה",
+    "priority inference": "הרצה בעדיפות (Priority)",
     "privacy policy": "מדיניות פרטיות",
     "privacy": "פרטיות",
     "private": "פרטי",
@@ -3700,9 +3991,12 @@ ${s.customCss}
     "proceed": "להמשיך",
     "process": "עיבוד",
     "processing": "בעיבוד",
+    "product landing page": "דף נחיתה למוצר",
     "product photo to short reel": "מתמונת מוצר לסרטון קצר",
+    "product": "מוצר",
     "products and apps": "מוצרים ויישומים",
     "professional": "מקצועי",
+    "professional-grade music generation": "יצירת מוזיקה ברמה מקצועית",
     "profile photo": "תמונת פרופיל",
     "program": "תוכנית",
     "prohibited content": "תוכן אסור",
@@ -3724,6 +4018,7 @@ ${s.customCss}
     "prompt actions": "פעולות ההנחיה",
     "prompt copied": "ההנחיה הועתקה",
     "prompt description text field": "שדה תיאור ההנחיה",
+    "prompt engineering": "הנדסת הנחיות",
     "prompt failed to save": "שמירת ההנחיה נכשלה.",
     "prompt image": "תמונה בהנחיה",
     "prompt improperly blocked": "ההנחיה נחסמה ללא הצדקה",
@@ -3743,6 +4038,7 @@ ${s.customCss}
     "prompt to speech alignment": "התאמת הדיבור להנחיה",
     "prompt to video alignment": "התאמת הסרטון להנחיה",
     "prompt": "הנחיה",
+    "prompting strategies": "אסטרטגיות לכתיבת הנחיות",
     "prompts gallery": "גלריית ההנחיות",
     "prompts to try": "הנחיות שכדאי לנסות",
     "properties": "מאפיינים",
@@ -3759,9 +4055,11 @@ ${s.customCss}
     "public": "ציבורי",
     "public: anyone with the link can view": "ציבורי: צפייה לכל מי שיש לו קישור",
     "publish /": "פרסום /",
+    "publish to a .ai.studio link": "מפרסמים בקישור ai.studio",
     "publish your app and purchase a custom domain here in ai studio": "פרסום היישום ורכישת דומיין אישי כאן ב-AI Studio",
     "publish your app as a cloud run service": "פרסום היישום כשירות Cloud Run",
     "publish your app": "פרסום היישום",
+    "publish your website or ai-enabled app to a .ai.studio link, or export the code.": "מפרסמים את האתר או את היישום בקישור ai.studio, או מייצאים את הקוד.",
     "publish": "פרסום",
     "publish, share, and access more settings from the header.": "פרסום, שיתוף והגדרות נוספות בכותרת.",
     "published app actions": "פעולות היישום שפורסם",
@@ -3799,6 +4097,7 @@ ${s.customCss}
     "rate limit exceeded. please wait a few minutes and try again": "חריגה ממגבלת הקצב. יש להמתין כמה דקות ולנסות שוב.",
     "rate limit": "מגבלות קצב",
     "rate limits documentation": "תיעוד מגבלות הקצב",
+    "rate limits": "מגבלות קצב",
     "rating": "דירוג",
     "raw mode": "פלט גולמי",
     "raw": "גולמי",
@@ -3809,11 +4108,15 @@ ${s.customCss}
     "react, next.js and angular": "‏React,‏ Next.js ו-Angular",
     "read 1 file": "נקרא קובץ אחד",
     "read and modify your mail": "קריאה ושינוי של הדואר",
+    "read case study": "לסיפור המלא",
+    "read case": "לסיפור המלא",
     "read content from urls in your prompt": "קריאת תוכן מכתובות שמופיעות בהנחיה",
     "read file": "קריאת קובץ",
+    "read the docs": "לתיעוד המלא",
     "read url": "קריאת כתובת",
     "read your google calendar events": "קריאת האירועים ביומן Google",
     "read your mail": "קריאת הדואר",
+    "read": "לקריאה",
     "read, compose, and send emails from your gmail account.": "קריאה, כתיבה ושליחה של דואר מחשבון Gmail.",
     "read-only": "לקריאה בלבד",
     "reading file": "קריאת קובץ",
@@ -3860,6 +4163,7 @@ ${s.customCss}
     "reject": "דחייה",
     "rejected": "נדחה",
     "related": "קשורים",
+    "release notes": "הערות לגרסה",
     "reload preview": "רענון התצוגה המקדימה",
     "reload the app to start a new emulator": "כדי להפעיל אמולטור חדש יש לטעון את היישום מחדש",
     "reload the app": "טעינה מחדש של היישום",
@@ -3871,6 +4175,7 @@ ${s.customCss}
     "remix this app to make changes": "כדי לשנות את היישום יש ליצור רמיקס",
     "remix this app": "רמיקס ליישום הזה",
     "remix this idea": "רמיקס לרעיון הזה",
+    "remix this template": "רמיקס לתבנית הזו",
     "remix this voice": "רמיקס לקול הזה",
     "remix to create a copy of your app": "רמיקס יוצר עותק של היישום",
     "remix to make this app your own": "אפשר ליצור רמיקס ולהפוך את היישום לשלך",
@@ -3959,6 +4264,7 @@ ${s.customCss}
     "resolved": "נפתרה",
     "resonant": "מהדהד",
     "resource limits exceeded. please try again.": "חריגה ממגבלות המשאבים. אפשר לנסות שוב.",
+    "resources": "משאבים",
     "respect others' privacy and ask permission before recording or including them in a live chat.": "יש לכבד את פרטיותם של אחרים ולבקש רשות לפני שמקליטים אותם או משתפים אותם בשיחה חיה.",
     "respect others' privacy and ask permission before recording or including them in sessions with the robotics models.": "יש לכבד את פרטיותם של אחרים ולבקש רשות לפני שמקליטים אותם או משתפים אותם בשיחות עם מודלים לרובוטיקה.",
     "responding (generating)": "משיב (ביצירה)",
@@ -3973,6 +4279,10 @@ ${s.customCss}
     "restart world": "הפעלת העולם מחדש",
     "restarted dev server": "שרת הפיתוח הופעל מחדש",
     "restarting preview": "הפעלה מחדש של התצוגה המקדימה",
+    "restaurant pos and kitchen display template": "תבנית: קופה וצג מטבח למסעדה",
+    "restaurant pos and kitchen display": "קופה וצג מטבח למסעדה",
+    "restaurant website template": "תבנית: אתר מסעדה",
+    "restaurant website": "אתר מסעדה",
     "restore to this version": "שחזור לגרסה הזו",
     "restore version": "שחזור הגרסה",
     "restored checkpoint": "נקודת השמירה שוחזרה",
@@ -4014,7 +4324,9 @@ ${s.customCss}
     "right mouse click": "לחיצה ימנית בעכבר",
     "right padding": "ריווח פנימי מימין",
     "right": "ימין",
+    "robotics": "רובוטיקה",
     "role": "תפקיד",
+    "rooms reimagines 3d spaces with interactive avatars using gemini 2.0 flash": "Rooms מעצבת מחדש חללים תלת־ממדיים עם דמויות אינטראקטיביות בעזרת Gemini 2.0 Flash",
     "rotate device": "סיבוב המכשיר",
     "rotate": "סיבוב",
     "rules are applied to the sandbox when its environment is created, so they can't be changed afterwards. to use different rules, create a new environment.": "הכללים חלים על ארגז החול בעת יצירת הסביבה, ולכן אי אפשר לשנות אותם אחר כך. כדי להשתמש בכללים אחרים יש ליצור סביבה חדשה.",
@@ -4035,10 +4347,16 @@ ${s.customCss}
     "running subagent": "סוכן משנה בהרצה",
     "running": "בהרצה",
     "runs": "הרצות",
+    "saas admin dashboard template": "תבנית: לוח ניהול לשירות SaaS",
+    "saas admin dashboard": "לוח ניהול לשירות SaaS",
+    "saas and dashboard templates": "תבניות SaaS ולוחות נתונים",
+    "saas and dashboards": "SaaS ולוחות נתונים",
     "safety block": "נחסם מטעמי בטיחות",
     "safety ratings details": "פרטי דירוגי הבטיחות",
     "safety ratings": "דירוגי בטיחות",
     "safety settings": "הגדרות בטיחות",
+    "safety": "בטיחות",
+    "sales pipeline crm": "ניהול מכירות (CRM)",
     "same key, everywhere": "אותו מפתח בכל מקום",
     "sample context": "הקשר לדוגמה",
     "sample images": "תמונות לדוגמה",
@@ -4232,6 +4550,7 @@ ${s.customCss}
     "selected image": "התמונה שנבחרה",
     "selected model": "המודל שנבחר",
     "selected thumbnail": "התמונה הממוזערת שנבחרה",
+    "sell my own products": "המוצרים שלי",
     "send a file to the model": "שליחת קובץ למודל",
     "send email on your behalf.": "שליחת דואר בשמך.",
     "send email": "שליחת דואר",
@@ -4254,6 +4573,7 @@ ${s.customCss}
     "session ended": "השיחה הסתיימה.",
     "session ended. sessions last about a minute.": "הפעילות הסתיימה. כל פעילות נמשכת כדקה.",
     "session limit reached": "הגעת למגבלת השיחה.",
+    "session management": "ניהול פעילות",
     "session page navigation": "ניווט בין עמודים",
     "session paused because you left the tab.": "הפעילות הושהתה כי יצאת מהלשונית.",
     "session started with translation": "הפעילות התחילה עם תרגום",
@@ -4341,6 +4661,7 @@ ${s.customCss}
     "show model and thinking mode on start page": "הצגת המודל ומצב החשיבה בדף הפתיחה",
     "show more info about app secrets": "מידע נוסף על סודות ביישום",
     "show more": "הצגת עוד",
+    "show my own projects": "הפרויקטים שלי",
     "show on-screen keys": "הצגת מקשים על המסך",
     "show only diffs": "הצגת ההבדלים בלבד",
     "show preview": "הצגת תצוגה מקדימה",
@@ -4363,11 +4684,14 @@ ${s.customCss}
     "sign in to github in settings to push changes": "כדי לדחוף שינויים יש להיכנס ל-GitHub בהגדרות",
     "sign in to github to continue": "כדי להמשיך יש להיכנס ל-GitHub",
     "sign in to github": "כניסה ל-GitHub",
+    "sign in to make your own copy. tell gemini what to change or what ai features to add.": "נכנסים לחשבון כדי ליצור עותק אישי, ואומרים ל-Gemini מה לשנות או אילו יכולות AI להוסיף.",
     "sign in to view your passport": "כניסה להצגת הדרכון",
     "sign in with google": "כניסה באמצעות Google",
+    "sign in with your google account to start.": "כדי להתחיל, יש להיכנס עם חשבון Google.",
     "sign in": "כניסה",
     "sign out of github?": "לצאת מ-GitHub?",
     "sign out": "יציאה",
+    "sign up and get started": "הרשמה והתחלה",
     "sign-in screen preview": "תצוגה מקדימה של מסך הכניסה",
     "sign-in screen preview, for illustration purpose only": "תצוגה מקדימה של מסך הכניסה, לצורך המחשה בלבד",
     "signed in with a different github account": "הכניסה היא בחשבון GitHub אחר",
@@ -4386,6 +4710,7 @@ ${s.customCss}
     "skip": "דילוג",
     "skipped clarifying questions": "שאלות ההבהרה דולגו",
     "skipped": "דולג",
+    "small business": "עסקים קטנים",
     "smart transcription": "תמלול חכם",
     "smooth": "חלק",
     "soft": "רך",
@@ -4431,6 +4756,7 @@ ${s.customCss}
     "speaker labels": "זיהוי דוברים",
     "speaker settings": "הגדרות הדובר",
     "speaking language partner": "שותף לתרגול שפה",
+    "speech and audio": "דיבור ושמע",
     "speech and music": "דיבור ומוזיקה",
     "speech block text": "הטקסט בקטע הדיבור",
     "speech block": "קטע דיבור",
@@ -4461,6 +4787,8 @@ ${s.customCss}
     "start building": "להתחיל לבנות",
     "start camera sharing": "התחלת שיתוף המצלמה",
     "start creating with media in google ai studio": "יצירה עם מדיה ב-Google AI Studio",
+    "start exploring and building with google latest models.": "מתחילים לגלות ולבנות עם המודלים החדשים של Google.",
+    "start exploring and building with google's latest models.": "מתחילים לגלות ולבנות עם המודלים החדשים של Google.",
     "start new chat": "התחלת שיחה חדשה",
     "start new stream": "התחלת שידור חדש",
     "start page": "עמוד ראשון",
@@ -4476,6 +4804,7 @@ ${s.customCss}
     "start typing a prompt": "אפשר להתחיל לכתוב כאן",
     "start typing email addresses here": "כאן כותבים כתובות דוא״ל",
     "start using live api in google ai studio": "שימוש ב-Live API ב-Google AI Studio",
+    "start with a template": "להתחיל מתבנית",
     "start": "התחלה",
     "started": "התחיל",
     "starter prompts": "הנחיות פתיחה",
@@ -4545,6 +4874,7 @@ ${s.customCss}
     "submit: enter newline: shift + enter": "שליחה: Enter, שורה חדשה: Shift + Enter",
     "submitting changes": "השינויים בשליחה…",
     "submitting this feedback report will send the following information to google:": "שליחת הדיווח תעביר ל-Google את המידע הבא:",
+    "subscription billing dashboard": "לוח חיובים למנויים",
     "succeeded": "הצליח",
     "success rate": "שיעור ההצלחה",
     "success": "הצלחה",
@@ -4603,6 +4933,7 @@ ${s.customCss}
     "sync to a new repository": "סנכרון למאגר חדש",
     "sync to a repository": "סנכרון למאגר",
     "sync to github": "סנכרון ל-GitHub",
+    "sync your ai studio apps with github": "סנכרון יישומי AI Studio עם GitHub",
     "sync": "סנכרון",
     "system font": "גופן המערכת",
     "system instruction deleted": "הנחיית המערכת נמחקה",
@@ -4634,6 +4965,7 @@ ${s.customCss}
     "task for video generation": "משימה ליצירת סרטון",
     "task type for generation": "סוג משימת היצירה",
     "task": "משימה",
+    "tech news website": "אתר חדשות טכנולוגיה",
     "tech support": "תמיכה טכנית",
     "tell us more about what happened": "פרטים נוספים על מה שקרה",
     "tell us what went wrong so we can improve.": "כאן אפשר לספר מה השתבש, כדי שנשתפר.",
@@ -4662,6 +4994,7 @@ ${s.customCss}
     "text wrapping": "גלישת שורות",
     "text": "טקסט",
     "text-out models": "מודלים עם פלט טקסט",
+    "text-to-speech": "המרת טקסט לדיבור",
     "thanks for your feedback!": "תודה על המשוב!",
     "that can access it.": "שיש לו גישה אליו.",
     "that can edit it.": "שיכול לערוך אותו.",
@@ -4873,6 +5206,7 @@ ${s.customCss}
     "token cap": "תקרת אסימונים",
     "token count failed": "ספירת האסימונים נכשלה",
     "token count tooltip": "הסבר על ספירת האסימונים",
+    "token counting": "ספירת אסימונים",
     "token limit per session": "מגבלת אסימונים לשיחה",
     "token prefix": "קידומת האסימון",
     "token url is required": "נדרשת כתובת לקבלת אסימון",
@@ -4889,7 +5223,9 @@ ${s.customCss}
     "tool activity": "פעילות הכלים",
     "tool billing information": "מידע על חיוב הכלים",
     "tool limit reached": "הגעת למגבלת הכלים",
+    "tool retrieval": "אחזור כלים",
     "tool use tokens:": "אסימוני שימוש בכלים:",
+    "tool use": "שימוש בכלים",
     "tool": "כלי",
     "tools are not available for this model": "הכלים אינם זמינים במודל הזה",
     "tools are not supported for this model": "המודל אינו תומך בכלים",
@@ -4931,22 +5267,29 @@ ${s.customCss}
     "triggered manually via run now": "הופעל ידנית",
     "triggers": "טריגרים",
     "trip ideas": "רעיונות לטיול",
+    "troubleshoot ai studio": "פתרון בעיות ב-AI Studio",
     "truncate response including and after string": "קטיעת התשובה החל מהמחרוזת הזו",
     "trusted domains": "דומיינים מהימנים",
     "try a different device": "ניסיון במכשיר אחר",
+    "try a working ai app or website free of charge in your browser. remix it with gemini, add ai features, and publish to a shareable .ai.studio link.": "מנסים יישום או אתר עובד בדפדפן ללא תשלום, משנים אותו בעזרת Gemini, מוסיפים יכולות AI ומפרסמים בקישור ai.studio לשיתוף.",
     "try again": "ניסיון נוסף",
     "try agent": "התנסות בסוכן",
     "try for free": "התנסות בחינם",
+    "try in ai studio": "לנסות ב-AI Studio",
     "try it live": "התנסות חיה",
     "try it": "להתנסות",
     "try now": "להתנסות עכשיו",
     "try prompt": "התנסות בהנחיה",
+    "try prompts, compare models and get the code in google ai studio": "ניסוי הנחיות, השוואת מודלים וקבלת הקוד ב-Google AI Studio",
     "try sample prompts": "התנסות בהנחיות לדוגמה",
+    "try the latest gemini and google deepmind models in the playground.": "התנסות במודלים החדשים של Gemini ושל Google DeepMind בסביבת הניסוי.",
     "try the live api": "התנסות ב-Live API",
     "try this app": "התנסות ביישום",
+    "try, build and ship with google's latest ai models": "לנסות, לבנות ולהשיק עם המודלים החדשים של Google",
     "tue": "ג׳",
     "tuesday": "יום שלישי",
     "tune agent builder skills and system instructions": "כוונון המיומנויות והנחיות המערכת של בונה הסוכנים",
+    "turn a mood board into a responsive live website in minutes by describing your visual direction.": "מתארים את הכיוון העיצובי, ולוח השראה הופך בתוך דקות לאתר חי ומותאם לכל מסך.",
     "turn any prompt into a live app": "הפיכת כל הנחיה ליישום פעיל",
     "turn by model": "הודעה של המודל",
     "turn by user": "הודעה של המשתמש",
@@ -4960,6 +5303,7 @@ ${s.customCss}
     "turn text into natural-sounding speech": "הפיכת טקסט לדיבור טבעי",
     "turn": "הודעה",
     "tutor": "מורה פרטי",
+    "tutorial": "מדריך מעשי",
     "two squads, a scoreboard, one-tap timing": "שתי קבוצות, לוח תוצאות ותזמון בלחיצה",
     "two ways to upgrade. pick the one that fits how you work": "שתי דרכים לשדרג. כדאי לבחור את המתאימה לך.",
     "type here": "כאן כותבים",
@@ -5048,6 +5392,7 @@ ${s.customCss}
     "update logo": "עדכון הלוגו",
     "update schema": "עדכון הסכמה",
     "update session": "עדכון השיחה",
+    "update the name, colors, products, or copy in plain language, or ask gemini to add ai features like smart search, recommendations, or a helpful chat assistant. when it looks right, publish live to a shareable .ai.studio link. every source file is also there to edit, download, or sync to github.": "מעדכנים את השם, הצבעים, המוצרים או הטקסטים בשפה פשוטה, או מבקשים מ-Gemini להוסיף יכולות כמו חיפוש חכם, המלצות או עוזר בשיחה. כשהתוצאה מוצאת חן, מפרסמים בקישור ai.studio לשיתוף. כל קובצי המקור זמינים לעריכה, להורדה ולסנכרון עם GitHub.",
     "update your app": "עדכון היישום",
     "update": "עדכון",
     "updated": "עודכן",
@@ -5118,6 +5463,7 @@ ${s.customCss}
     "use google search": "שימוש בחיפוש Google",
     "use image search": "שימוש בחיפוש תמונות",
     "use in build": "שימוש ב-Build",
+    "use my menu": "התפריט שלי",
     "use paid api key": "שימוש במפתח API בתשלום",
     "use policy": "מדיניות השימוש",
     "use preset": "שימוש בתבנית מוכנה",
@@ -5154,6 +5500,8 @@ ${s.customCss}
     "versions": "גרסאות",
     "very high pitch": "גובה גבוה מאוד",
     "vibe code an app": "בניית יישום בשיחה",
+    "vibe coding means building a website or app by describing what you want in everyday language while ai writes and updates the code. starting from a template gives you a working site to shape right away.": "בתכנות בשיחה (vibe coding) מתארים בשפה יומיומית מה רוצים, וה-AI כותב את הקוד ומעדכן אותו. כשמתחילים מתבנית, יש מיד אתר עובד לעצב.",
+    "vibe coding": "תכנות בשיחה",
     "video attachment": "סרטון מצורף",
     "video duration can only be configured on the first turn of a conversation.": "את משך הסרטון אפשר לקבוע רק בתור הראשון של השיחה.",
     "video duration in seconds": "משך הסרטון בשניות",
@@ -5255,6 +5603,7 @@ ${s.customCss}
     "voice library": "ספריית הקולות",
     "voice": "קול",
     "voice-guided kitchen timer": "טיימר מטבח קולי",
+    "volley crafts immersive voice-ai dungeon adventures with gemini 2.5 and veo 2": "Volley יוצרת הרפתקאות קוליות סוחפות בעזרת Gemini 2.5 ו-Veo 2",
     "wait for generation to finish": "יש להמתין לסיום היצירה",
     "waiting for confirmation": "בהמתנה לאישור",
     "waiting for content": "בהמתנה לתוכן",
@@ -5281,7 +5630,9 @@ ${s.customCss}
     "web search": "חיפוש באינטרנט",
     "webcam": "מצלמת רשת",
     "webhook preset": "תבנית Webhook",
+    "websites": "אתרים",
     "wed": "ד׳",
+    "wedding invitation website": "אתר הזמנה לחתונה",
     "wednesday": "יום רביעי",
     "weekdays (mon–fri)": "ימי חול (ב׳–ו׳)",
     "weekdays at 9:00 am": "בימי חול בשעה 9:00",
@@ -5298,11 +5649,14 @@ ${s.customCss}
     "weekly on wednesday at": "כל יום רביעי בשעה",
     "welcome to ai studio": "ברוכים הבאים ל-AI Studio",
     "welcome to google ai studio": "ברוכים הבאים ל-Google AI Studio",
+    "wellness and fitness studio website": "אתר לסטודיו לכושר",
     "what brings you to google ai studio?": "מה מביא אותך ל-Google AI Studio?",
     "what could be better?": "מה אפשר לשפר?",
     "what did you like about the response?": "מה היה טוב בתשובה?",
     "what do you want to build today?": "מה בונים היום?",
     "what does publishing look like?": "איך מפרסמים?",
+    "what each model is good at and when to reach for it": "במה כל מודל טוב ומתי כדאי לבחור בו",
+    "what is vibe coding?": "מהו תכנות בשיחה?",
     "what made it better?": "מה היה טוב יותר?",
     "what should your agent do?": "מה הסוכן צריך לעשות?",
     "what will you build next?": "מה הדבר הבא שייבנה?",
@@ -5330,6 +5684,7 @@ ${s.customCss}
     "worked first try": "עבד בפעם הראשונה",
     "worked for": "עבד במשך",
     "worked": "הסתיים",
+    "workflow": "תהליך עבודה",
     "working on 1 step": "עובד על שלב אחד",
     "working through steps": "עובד לפי שלבים",
     "working with subagents": "עבודה עם סוכני משנה",
@@ -5342,6 +5697,7 @@ ${s.customCss}
     "write a quantum computing guide for students": "כתיבת מדריך למחשוב קוונטי לתלמידים",
     "write file": "כתיבת קובץ",
     "write formulas": "כתיבת נוסחאות",
+    "write prompts that get clearer, more reliable answers": "כתיבת הנחיות שמביאות לתשובות ברורות ומהימנות יותר",
     "write unit tests": "כתיבת בדיקות יחידה",
     "writing document": "המסמך בכתיבה",
     "writing file": "הקובץ בכתיבה",
@@ -5352,6 +5708,10 @@ ${s.customCss}
     "yes": "כן",
     "yes, discard changes": "כן, לבטל את השינויים",
     "yes, made to parity with mock": "כן, התוצאה תואמת לעיצוב",
+    "yes. any template can become an ai-enabled web app. after you remix it, ask gemini to add features like an ai shopping assistant, menu recommender, content summarizer, or interactive advisor.": "כן. כל תבנית יכולה להפוך ליישום עם יכולות AI. אחרי הרמיקס מבקשים מ-Gemini להוסיף עוזר קניות, המלצות מהתפריט, סיכום תוכן או יועץ אינטראקטיבי.",
+    "yes. you can publish your website or app straight from ai studio to a shareable .ai.studio link, or connect a custom domain through a google cloud project.": "כן. אפשר לפרסם אתר או יישום ישירות מ-AI Studio בקישור ai.studio לשיתוף, או לחבר דומיין אישי דרך פרויקט ב-Google Cloud.",
+    "yes. you can try, remix, and build with any template free of charge in google ai studio using a browser and a google account. optional paid usage or custom domains apply only if you connect a billed google cloud project.": "כן. אפשר לנסות כל תבנית, לעשות לה רמיקס ולבנות ממנה ללא תשלום, בעזרת דפדפן וחשבון Google. תשלום על שימוש או על דומיין אישי חל רק כשמחברים פרויקט Google Cloud עם חיוב פעיל.",
+    "yes. your remix includes every html, css, javascript, or react source file. you can edit the code directly in ai studio, download the project, or sync it with a github repository.": "כן. הרמיקס כולל את כל קובצי המקור של HTML‏, CSS‏, JavaScript או React. אפשר לערוך את הקוד ב-AI Studio, להוריד את הפרויקט או לסנכרן אותו עם מאגר ב-GitHub.",
     "yesterday": "אתמול",
     "you agree to the": "הסכמה ל",
     "you are already using your own gemini api key. to connect this app to your other accounts or provide your own private keys (secrets), you'll need to remix it first.": "כבר נעשה שימוש במפתח Gemini API שלך. כדי לחבר את היישום לחשבונות אחרים או להוסיף מפתחות פרטיים (סודות), יש ליצור תחילה רמיקס.",
@@ -5498,6 +5858,13 @@ ${s.customCss}
     "” meaning they may be used to develop and improve google products, services, and machine learning technologies, including improving and training our models. do not include personal, sensitive, or confidential information.": "״, כלומר ייתכן שישמשו לפיתוח ולשיפור של מוצרים, שירותים וטכנולוגיות למידת מכונה של Google, לרבות שיפור ואימון של המודלים. אין לכלול מידע אישי, רגיש או סודי."
   };
   var HE_PATTERNS = [
+    ["Copy link to {*} section", "העתקת קישור לחלק {0}"],
+    ["View {*} model details", "פרטי המודל {0}"],
+    ["Try {*} in AI Studio", "לנסות את {0} ב-AI Studio"],
+    ["Read {*} docs", "לתיעוד של {0}"],
+    ["{*} template preview", "תצוגה מקדימה של התבנית: {0}"],
+    ["{*} live preview", "תצוגה חיה: {0}"],
+    ["{*} showcase preview", "תצוגה מקדימה: {0}"],
     ["{n} changed files", "{0} קבצים שהשתנו"],
     ["Force push to {*}", "דחיפה בכוח אל {0}"],
     ["{n} errors running the code", "{0} שגיאות בהרצת הקוד"],
@@ -5744,14 +6111,14 @@ ${s.customCss}
   var compile = () => HE_PATTERNS.map(([en, he]) => {
     const kinds = [];
     const src = normal(en).replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(n|d|\\\*)\}/g, (_, k) => {
-      kinds.push(k);
+      kinds.push(k === "n" || k === "d" ? k : "*");
       return k === "n" ? "([\\d.,]+[kmb]?)" : k === "d" ? `(${DATE})` : "(.+?)";
     });
     return { re: new RegExp(`^${src}$`, "i"), he, kinds, weight: en.replace(/\{.\}/g, "").length - 0.1 * en.split("{*}").length };
   }).sort((a, b) => b.weight - a.weight);
   var TAILS = [[/\s*\*$/, " *"], [/\s*\.\.\.$/, "…"], [/\s*:$/, ":"], [/\s*\.$/, "."], [/\s*\($/, " ("]];
-  function find(text) {
-    const key = normal(text);
+  function find(text2) {
+    const key = normal(text2);
     const exact = (k) => Object.hasOwn(HE, k) ? HE[k] : null;
     let he = exact(key);
     if (he) return he;
@@ -5767,32 +6134,33 @@ ${s.customCss}
     const time = key.match(ONLY_TIME);
     if (time) return clock(time[1], time[2], time[3]);
     patterns ||= compile();
-    const flat = text.replace(/\s+/g, " ").trim().replaceAll("’", "'").replaceAll("…", "...");
+    const flat = text2.replace(/\s+/g, " ").trim().replaceAll("’", "'").replaceAll("…", "...");
     for (const p of patterns) {
       const m = flat.match(p.re);
+      if (m && p.weight < 14 && p.kinds.some((k, i) => k === "*" && (m[i + 1].length > 34 || /[,.!?] /.test(m[i + 1])))) continue;
       if (m) return p.he.replace(/\{(\d)\}/g, (_, i) => p.kinds[i] === "d" ? hebrewDate(m[+i + 1]) : p.kinds[i] === "n" ? m[+i + 1] : exact(normal(m[+i + 1])) || m[+i + 1]);
     }
     return null;
   }
   var cache = /* @__PURE__ */ new Map();
-  function translate(text) {
-    if (!text || text.length > 900 || !/[A-Za-z]{2}|\d ?[AP]M/.test(text)) return null;
-    if (cache.has(text)) return cache.get(text);
-    let he = find(text);
+  function translate(text2) {
+    if (!text2 || text2.length > 900 || !/[A-Za-z]{2}|\d ?[AP]M/.test(text2)) return null;
+    if (cache.has(text2)) return cache.get(text2);
+    let he = find(text2);
     if (he != null) {
-      const [, lead, tail] = text.match(/^(\s*)[\s\S]*?(\s*)$/);
+      const [, lead, tail] = text2.match(/^(\s*)[\s\S]*?(\s*)$/);
       const joins = /(?:^|\s)[בכלמשהו]$|\S-$/.test(he);
       he = lead + he + (joins ? "" : tail);
-      if (he === text) he = null;
+      if (he === text2) he = null;
     }
     if (cache.size > 4e3) cache.clear();
-    cache.set(text, he);
+    cache.set(text2, he);
     return he;
   }
   var FIXED = /* @__PURE__ */ new Set(["playground", "untitled prompt", "untitled app", "untitled", "untitled chat", "stream", "stream realtime", "build", "new chat", "temporary chat", "chat", "home", "live", "gallery", "dashboard", "api keys", "projects", "usage", "billing", "logs", "spend", "rate limit", "changelog", "documentation", "generate media", "my apps", "history", "library", "prompt", "chat prompt", "image prompt", "video prompt", "audio prompt", "type", "name", "updated", "description", "just now", "today", "yesterday"]);
-  function translateFixed(text) {
-    const k = normal(text || "");
-    return FIXED.has(k) || ONLY_DATE.test(k) || /^(?:an?|\d+) \w+ ago$/.test(k) ? translate(text) : null;
+  function translateFixed(text2) {
+    const k = normal(text2 || "");
+    return FIXED.has(k) || ONLY_DATE.test(k) || /^(?:an?|\d+) \w+ ago$/.test(k) ? translate(text2) : null;
   }
 
   // src/core/mirror.js
@@ -6010,8 +6378,10 @@ ${s.customCss}
 
   // src/core/engine.js
   var BLOCKS = "p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,details,summary";
-  var PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, pre, code, textarea, input, [contenteditable]:not([contenteditable="false"]), .monaco-editor, script, style, studio-style, ss-tools, ${SITE.icons}`;
+  var PRIVATE = `${SITE.markdown}, ms-cmark-node, ms-text-chunk, ms-docs-ast-node, pre, code, textarea, input, [contenteditable]:not([contenteditable="false"]), .monaco-editor, script, style, studio-style, ss-tools, ${SITE.icons}`;
   var NAMES = "ms-library-table tbody, .flyout-item-link, .page-title, .mode-title";
+  var PROSE = "p, h1, h2, h3, h4, h5, h6, li, ul, ol, td, th, dd, blockquote";
+  var ENGLISH = /[A-Za-z]{2,}(?:[^A-Za-z]+[A-Za-z][\w'’-]*){3}/;
   var ATTRS = ["aria-label", "title", "placeholder", "alt"];
   var ATTR_SEL = ATTRS.map((a) => `[${a}]`).join(",");
   var CONTROL = 'button, [role="button"], [ms-button], textarea, input';
@@ -6035,6 +6405,9 @@ ${s.customCss}
       this.unsubscribe = this.store.subscribe((_, why) => {
         if (why !== "saved") this.apply();
       });
+      setInterval(() => {
+        if (this.settings.mode === "time" && this.root.dataset.ssMode !== this.mode) this.syncMode();
+      }, 3e4);
       this.media.addEventListener("change", () => this.apply());
       this.observer = new MutationObserver((list) => this.onMutations(list));
       this.observer.observe(this.root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "data-studiostyle", ...ATTRS] });
@@ -6053,7 +6426,7 @@ ${s.customCss}
     get mode() {
       const m = this.settings.mode;
       if (m === "site") return this.classMode() || this.systemMode();
-      return m === "system" ? this.systemMode() : m;
+      return resolveMode(this.settings, this.systemMode());
     }
     syncMode() {
       const want = this.on && this.settings.mode !== "site" ? this.mode : null;
@@ -6231,10 +6604,12 @@ ${s.customCss}
       if (!he && !flip) return;
       if (node.nodeType === 3) {
         if (he && node.parentElement && !node.parentElement.closest(PRIVATE)) this.translateText(node);
+        if (flip && node.parentElement) this.prose(node.parentElement);
         return;
       }
       if (node.nodeType !== 1 || node.closest("studio-style, ss-tools")) return;
       if (flip) for (const i of node.matches(SITE.icons) ? [node] : node.querySelectorAll(SITE.icons)) i.toggleAttribute("data-ss-flip", FLIP_ICONS.has(i.textContent.trim()) && !i.querySelector("span"));
+      if (flip) this.prose(node);
       if (!he) return;
       for (const el of [...node.matches(ATTR_SEL) ? [node] : [], ...node.querySelectorAll(ATTR_SEL)]) for (const a of ATTRS) if (el.hasAttribute(a)) this.translateAttr(el, a);
       if (node.closest(PRIVATE)) return;
@@ -6242,6 +6617,15 @@ ${s.customCss}
       const texts = [];
       for (let n; n = w.nextNode(); ) texts.push(n);
       texts.forEach((n) => this.translateText(n));
+      if (flip) this.prose(node);
+    }
+    prose(node) {
+      const up = node.closest(PROSE);
+      for (const b of [...up ? [up] : [], ...node.querySelectorAll(PROSE)]) {
+        if (b.closest(`${SITE.markdown}, studio-style, ss-tools`)) continue;
+        const x = b.textContent;
+        b.toggleAttribute("data-ss-ltr", ENGLISH.test(x) && !/[א-ת]/.test(x));
+      }
     }
     translateText(n) {
       const v = (n.parentElement?.closest(NAMES) ? translateFixed : translate)(n.data);
@@ -6268,6 +6652,7 @@ ${s.customCss}
         delete el.dataset.ssDir;
       }
       this.doc.querySelectorAll("[data-ss-flip]").forEach((i) => i.removeAttribute("data-ss-flip"));
+      this.doc.querySelectorAll("[data-ss-ltr]").forEach((e) => e.removeAttribute("data-ss-ltr"));
       for (const [n, { from, to }] of this.translated) if (n.data === to) n.data = from;
       for (const [el, names] of this.attrs) for (const [a, { from, to }] of Object.entries(names)) if (el.getAttribute(a) === to) el.setAttribute(a, from);
       this.translated.clear();
@@ -6310,6 +6695,17 @@ ${s.customCss}
     return el;
   }
   var P = {
+    tools: "M4 6h10M4 12h16M4 18h7M18 4v4M14 16v4",
+    file: "M14 3H6v18h12V7l-4-4ZM14 3v4h4M12 11v6M9.500 14.500 12 17l2.500-2.500",
+    list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
+    bookmark: "M7 4h10v16l-5-4-5 4V4Z",
+    top: "M5 4h14M12 20V8M7 13l5-5 5 5",
+    bottom: "M5 20h14M12 4v12M7 11l5 5 5-5",
+    prev: "M7 14l5-5 5 5",
+    next: "M7 10l5 5 5-5",
+    command: "M5 7l5 5-5 5M12 18h7",
+    dice: "M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01",
+    share: "M9 12h7a4 4 0 0 0 0-8h-1M15 12H8a4 4 0 0 0 0 8h1",
     palette: "M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.700-1-1.500-1-3 0-1 .8-1.500 2-1.500h2.500A3.500 3.500 0 0 0 21 11c0-4.500-4-8-9-8ZM7.500 11.500h.01M10 7.500h.01M15 7.500h.01",
     drop: "M12 3s6.500 6.500 6.500 11.200A6.500 6.500 0 0 1 12 21a6.500 6.500 0 0 1-6.500-6.800C5.500 9.500 12 3 12 3Z",
     type: "M5 7V5h14v2M12 5v14M9 19h6",
@@ -6394,6 +6790,17 @@ ${s.customCss}
       presetsNote: "מחליפים בלחיצה אחת את הצבעים, הגופנים, הצורה וההודעות.",
       applied: (n) => `המראה ״${n}״ הוחל`,
       allThemes: "כל ערכות הנושא",
+      grow: "ערכה מצבע אחד",
+      growNote: "בוחרים צבע אהוב, וממנו נבנית ערכה שלמה ונוחה לקריאה, לתצוגה הבהירה ולתצוגה הכהה.",
+      shuffle: "הפתעה",
+      arrows: "מעבר בין ההודעות שלי:",
+      share: "קוד עיצוב",
+      shareNote: "שורת טקסט אחת שמכילה את העיצוב, להעברה למחשב אחר או לחבר. CSS אישי אינו נכלל.",
+      codeCopy: "העתקת הקוד",
+      codePaste: "הדבקת קוד",
+      codeCopied: "קוד העיצוב הועתק",
+      copyFailed: "ההעתקה נכשלה",
+      badCode: "זה אינו קוד עיצוב תקין של StudioStyle.",
       editing: "צבעים לתצוגה",
       light: "בהירה",
       dark: "כהה",
@@ -6418,10 +6825,10 @@ ${s.customCss}
       removed: (n) => `הפרופיל ״${n}״ נמחק`,
       active: "בשימוש",
       exportOne: "ייצוא הפרופיל",
-      exportAll: "ייצוא כל הפרופילים",
+      exportAll: "ייצוא הכול",
       import: "ייבוא מקובץ",
       io: "ייבוא וייצוא",
-      ioNote: "הקבצים מתאימים גם לתוסף וגם לסקריפט.",
+      ioNote: "הקבצים מתאימים גם לתוסף וגם לסקריפט. ייצוא כל הפרופילים כולל גם את ההנחיות השמורות.",
       switched: (n) => `פרופיל ״${n}״`,
       resetProfile: "איפוס הפרופיל כולו",
       imported: (n) => n === 1 ? "פרופיל אחד יובא" : n === 2 ? "שני פרופילים יובאו" : `${n} פרופילים יובאו`,
@@ -6493,6 +6900,17 @@ ${s.customCss}
       presetsNote: "Change colors, fonts, shape and messages in one click.",
       applied: (n) => `“${n}” applied`,
       allThemes: "All themes",
+      grow: "Theme from one color",
+      growNote: "Pick a color you like and get a complete, readable theme for light and dark.",
+      shuffle: "Surprise me",
+      arrows: "Move between my messages:",
+      share: "Design code",
+      shareNote: "One line of text that holds the design, for another computer or a friend. Custom CSS is not included.",
+      codeCopy: "Copy code",
+      codePaste: "Paste code",
+      codeCopied: "Design code copied",
+      copyFailed: "Copying failed",
+      badCode: "This is not a valid StudioStyle design code.",
       editing: "Colors for",
       light: "light",
       dark: "dark",
@@ -6517,10 +6935,10 @@ ${s.customCss}
       removed: (n) => `“${n}” deleted`,
       active: "In use",
       exportOne: "Export profile",
-      exportAll: "Export all profiles",
+      exportAll: "Export everything",
       import: "Import from file",
       io: "Import and export",
-      ioNote: "Files work in both the extension and the userscript.",
+      ioNote: "Files work in both the extension and the userscript. Exporting all profiles includes saved prompts.",
       switched: (n) => `Profile “${n}”`,
       resetProfile: "Reset entire profile",
       imported: (n) => n === 1 ? "1 profile imported" : `${n} profiles imported`,
@@ -6662,6 +7080,9 @@ h4+.note{margin-bottom:10px}
 .theme span{display:block;padding:5px 2px 0;font-size:14px;line-height:1.3}
 .theme[aria-checked=true] .art{outline:2.5px solid var(--accent);outline-offset:2px}
 .theme[aria-checked=true] span{font-weight:600}
+.grow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.grow input[type=color]{width:46px;height:38px;padding:0;border:1px solid var(--border-strong);border-radius:11px;background:none;cursor:pointer}.grow input::-webkit-color-swatch-wrapper{padding:4px}.grow input::-webkit-color-swatch{border:0;border-radius:7px}
+.sd{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border-strong)}.sd[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}.grow .btn{margin-inline-start:auto}
+.stack{display:grid;gap:8px;margin-bottom:10px}.stack .btn{justify-content:flex-start}
 .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .font{padding:9px 12px;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface);text-align:start;line-height:1.35}
 .font b{display:block;font-weight:400;font-size:18px}
@@ -6743,7 +7164,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     const shadow = { none: "none", soft: "0 2px 10px rgba(0,0,0,.07)", medium: "0 4px 16px rgba(0,0,0,.15)", strong: "0 8px 26px rgba(0,0,0,.26)" }[s.shadow] || "0 1px 4px rgba(0,0,0,.06)";
     const dirOf = (m) => m === "rtl" || m === "ltr" ? m : panel.rtl ? "rtl" : "ltr";
     const c = (i, x) => h("span", { style: { color: syn[i] } }, x);
-    const bg = { dots: `radial-gradient(${alpha(p.accent, 0.4)} 1px,transparent 1.2px) 0 0/14px 14px`, grid: `linear-gradient(${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px`, aurora: `radial-gradient(circle at 10% 0,${alpha(p.accent, 0.4)},transparent 60%),radial-gradient(circle at 100% 100%,${alpha("#ff5fa2", 0.25)},transparent 55%)` }[s.bgKind];
+    const bg = { dots: `radial-gradient(${alpha(p.accent, 0.4)} 1px,transparent 1.2px) 0 0/14px 14px`, grid: `linear-gradient(${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,${alpha(p.accent, 0.16)} 1px,transparent 1px) 0 0/18px 18px`, gradient: `linear-gradient(160deg,${alpha(p.accent, 0.32)},transparent 60%)`, rings: `repeating-radial-gradient(circle at 50% 120%,${alpha(p.accent, 0.22)} 0 1px,transparent 1px 16px)`, paper: `linear-gradient(transparent calc(100% - 1px),${alpha(p.accent, 0.25)} 0) 0 0/100% 18px`, aurora: `radial-gradient(circle at 10% 0,${alpha(p.accent, 0.4)},transparent 60%),radial-gradient(circle at 100% 100%,${alpha("#ff5fa2", 0.25)},transparent 55%)` }[s.bgKind];
     const rtlSite = s.siteDir === "rtl";
     const navRight = s.navSide === "right" || s.navSide === "site" && rtlSite;
     const lineStyle = { fontSize: size, lineHeight: line };
@@ -6904,7 +7325,8 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     }
     hotkey(e) {
       if (!this.store.prefs.shortcuts || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-      const act = { KeyS: () => this.toggle(), KeyP: () => this.nextProfile(), KeyF: () => this.store.set("focus", !this.store.settings.focus) }[e.code];
+      const act = { KeyS: () => this.toggle(), KeyP: () => this.nextProfile(), KeyF: () => this.store.set("focus", !this.store.settings.focus), KeyK: () => this.tools?.palette(), KeyO: () => this.tools?.toggle("find"), KeyU: () => this.tools?.toggle("snippets"), ArrowUp: () => this.tools?.turn(-1), ArrowDown: () => this.tools?.turn(1) }[e.code];
+      if (e.code.startsWith("Arrow") && e.composedPath()[0]?.matches?.("input,textarea,[contenteditable]") && e.composedPath()[0].value) return;
       if (act) {
         e.preventDefault();
         e.stopPropagation();
@@ -6924,10 +7346,10 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     }
     // ---- shell --------------------------------------------------------------
     pal(mode = this.engine.mode) {
-      const s = this.store.settings;
-      return palette(s.theme === "none" ? "studio" : s.theme, mode, s.colors[mode]);
+      return paletteFor(this.store.settings, mode);
     }
     paint() {
+      this.tools?.paint();
       const p = this.pal();
       for (const [k, v] of Object.entries(themeVars(p))) this.root.style.setProperty(k, v);
       this.root.style.colorScheme = p.mode;
@@ -7079,9 +7501,9 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
       }
       const [id, name] = CATEGORIES.find((c) => c[0] === this.cat);
       const ids = SETTINGS.filter((d) => d.cat === id).map((d) => d.id);
-      const custom = { themes: () => this.themes(), colors: () => this.colors(), hide: () => this.hide(), profiles: () => this.profiles(), advanced: () => this.advanced() }[id];
+      const custom = { themes: () => this.themes(), colors: () => this.colors(), hide: () => this.hide(), profiles: () => this.profiles(), advanced: () => this.advanced(), tools: () => this.toolsPage() }[id];
       const changed = ids.some((i) => i in this.store.profile.s);
-      const showPv = !["hide", "profiles", "advanced"].includes(id);
+      const showPv = !["hide", "profiles", "advanced", "tools"].includes(id);
       main.replaceChildren(...[
         h("div", { class: "head" }, h("h3", {}, this.l(name)), changed && h("button", { class: "link", "data-k": "reset-cat", onclick: () => this.store.reset(ids) }, this.t.resetCat)),
         showPv && preview(this),
@@ -7107,7 +7529,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     }
     control(d, search) {
       const v = this.store.settings[d.id];
-      if (search && !["range", "choice", "toggle"].includes(d.type) || search && d.ui === "themes") {
+      if (search && !["range", "choice", "toggle", "text"].includes(d.type) || search && d.ui === "themes") {
         return h("div", { class: "row" }, h("div", { class: "top" }, h("span", { class: "lbl" }, this.l(d.label)), h("button", { class: "btn", onclick: () => this.go(d.cat) }, this.l(CATEGORIES.find((c) => c[0] === d.cat)[1]))));
       }
       const id = `c-${d.id}`;
@@ -7120,6 +7542,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
       if (d.ui === "select") return row(label, h("select", { "aria-labelledby": `${id}-l`, "data-k": d.id, onchange: (e) => this.store.set(d.id, e.target.value) }, d.options.map(([o, n]) => h("option", { value: o, selected: o === v }, this.l(n)))));
       if (d.ui === "fonts") return row(label, this.fonts(d, v, id));
       if (d.type === "choice") return row(label, this.radios(`${id}-l`, d.options, v, d.id));
+      if (d.type === "text") return row(label, h("input", { class: "input", style: { marginTop: "8px" }, dir: "auto", maxlength: d.max, "aria-labelledby": `${id}-l`, placeholder: this.t.def, value: v, "data-k": d.id, oninput: (e) => this.setLive(d.id, e.target.value) }));
       if (d.type === "url") return row(label, h("input", { class: "input ltr", type: "url", style: { marginTop: "8px" }, "aria-labelledby": `${id}-l`, placeholder: "https://", value: v, "data-k": d.id, oninput: (e) => {
         const ok = this.setLive(d.id, e.target.value.trim());
         e.target.setAttribute("aria-invalid", String(!ok));
@@ -7153,7 +7576,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     }
     range(d, v, label, id, clear, note) {
       const cur = v ?? d.base;
-      const fmt = (x) => d.unit === "%" ? `${x}%` : d.unit === "×" ? `${x}` : `${x}px`;
+      const fmt = (x) => d.unit === "%" ? `${x}%` : d.unit === "×" ? `${x}` : d.unit === "h" ? `${String(x).padStart(2, "0")}:00` : `${x}px`;
       const out = h("output", { class: v == null ? "" : "ltr" }, v == null ? this.t.def : fmt(v));
       const slider = h("input", { type: "range", min: d.min, max: d.max, step: d.step, "aria-labelledby": `${id}-l`, "aria-valuetext": fmt(cur), "data-k": d.id });
       slider.value = cur;
@@ -7191,7 +7614,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
       const byId = (id) => SETTINGS.find((d) => d.id === id);
       const art = (id) => {
         if (id === "none") return h("div", { class: "art", style: { background: mode === "dark" ? "#191919" : "#fcfcfc" } }, h("i", { style: { background: mode === "dark" ? "#262626" : "#f0f0f0" } }), h("div", {}, h("i", { style: { background: mode === "dark" ? "#d4d4d4" : "#1c1c1c", width: "70%" } }), h("i", { style: { background: "#1a73e8", width: "40%" } })));
-        const p = palette(id, mode);
+        const p = id === "own" ? paletteFor({ ...s, theme: "own", colors: {} }, mode) : palette(id, mode);
         return h("div", { class: "art", style: { background: p.bg } }, h("i", { style: { background: p.sidebar, borderInlineEnd: `1px solid ${p.border}` } }), h("div", {}, h("i", { style: { background: p.userBg, width: "62%", justifySelf: "end", height: "13px" } }), h("i", { style: { background: p.text, width: "78%", height: "5px", opacity: ".75" } }), h("i", { style: { background: p.accent, width: "34%" } })));
       };
       return [
@@ -7202,13 +7625,50 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
           const p = palette(x.s.theme, mode);
           return h("button", { class: "preset", "data-k": `preset-${x.id}`, onclick: () => this.preset(x) }, h("i", { style: { background: `linear-gradient(${p.accent} 0 34%,${p.userBg} 34% 60%,${p.bg} 60%)` } }), h("b", {}, this.l(x.name)), h("small", {}, this.l(x.note)));
         })),
+        h("h4", {}, t.grow),
+        h("p", { class: "note" }, t.growNote),
+        this.grower(),
+        s.theme === "own" && this.control(byId("seedTone")),
         h("h4", { id: "c-theme-l", style: { marginBottom: "10px" } }, t.allThemes),
         this.radios("c-theme-l", byId("theme").options, s.theme, "theme", "theme", "themes", (o, n) => [art(o), h("span", {}, this.l(n))])
       ];
     }
+    grower() {
+      const { t, store } = this, s = store.settings;
+      const use = (c, live) => {
+        const v = normalizeHex(c);
+        if (!v) return;
+        if (live) this.live = true;
+        store.patch({ seed: v, theme: "own" });
+        if (store.profile.s.seed && v === DEFAULTS.seed) store.reset(["seed"]);
+        this.live = false;
+      };
+      const swatch = h("input", { type: "color", "aria-label": t.grow, "data-k": "seed" });
+      swatch.value = s.seed;
+      swatch.addEventListener("input", () => use(swatch.value, true));
+      swatch.addEventListener("change", () => this.render());
+      return h("div", { class: "grow" }, swatch, ["#0a7a98", "#0c7a57", "#a25a14", "#b0213f", "#7443c0", "#2f5fd0"].map((c) => h("button", { class: "sd", style: { background: c }, "aria-label": `${t.grow}: ${c}`, "aria-pressed": String(s.theme === "own" && s.seed === c), "data-k": `sd-${c}`, onclick: () => use(c) })), h("button", { class: "btn", "data-k": "shuffle", onclick: () => this.shuffle() }, icon("dice", { size: 18 }), t.shuffle));
+    }
+    /** A random colour in a range that always gives a pleasant, readable theme. */
+    shuffle() {
+      const r = Math.random;
+      this.store.patch({ theme: "own", seed: hsl(r() * 360, 0.45 + r() * 0.35, 0.36 + r() * 0.12), seedTone: ["calm", "soft", "vivid"][Math.floor(r() * 3)] });
+    }
+    toolsPage() {
+      const { t, tools } = this, T2 = tools.t, go = (f) => () => {
+        this.close();
+        f();
+      };
+      const b = (k, ic, label, run, kb) => h("button", { class: "btn", "data-k": k, onclick: go(run) }, icon(ic, { size: 18, flip: ic === "list" }), h("span", { style: { flex: "1", textAlign: "start" } }, label), kb && h("kbd", {}, kb));
+      return [
+        h("div", { class: "stack" }, b("o-pal", "command", T2.palette, () => tools.palette(), "Alt+Shift+K"), b("o-find", "list", T2.find, () => tools.show("find"), "Alt+Shift+O"), b("o-snip", "bookmark", T2.snippets, () => tools.show("snippets"), "Alt+Shift+U"), b("o-exp", "file", T2.export, () => tools.show("export"))),
+        h("p", { class: "note" }, t.arrows, " ", h("span", { class: "ltr" }, "Alt+Shift+↑ / ↓")),
+        ...SETTINGS.filter((d) => d.cat === "tools").map((d) => this.control(d))
+      ];
+    }
     preset(x) {
       const keep = {};
-      for (const k of ["mode", "siteDir", "siteLang", "msgDir", "inputDir", "customCss", "customHide", "navSide", "runSide"]) if (k in this.store.profile.s) keep[k] = this.store.profile.s[k];
+      for (const k of ["mode", "siteDir", "siteLang", "msgDir", "inputDir", "customCss", "customHide", "navSide", "runSide", "nameMe", "nameModel", "rail", "counter", "draft", "doneAlert", "userMax", "dayStart", "dayEnd"]) if (k in this.store.profile.s) keep[k] = this.store.profile.s[k];
       this.store.replace({ ...keep, ...x.s });
       this.toast(this.t.applied(this.l(x.name)), this.t.undo, () => this.store.undo());
     }
@@ -7310,6 +7770,22 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
           }, { disabled: profiles.length < 2 })
         )),
         h("div", { class: "btns" }, h("button", { class: "btn main", onclick: () => this.ask(t.newProfile, "", (n) => store.add(n)) }, icon("plus", { size: 18 }), t.newProfile), h("button", { class: "btn", onclick: () => store.replace({}) }, t.resetProfile)),
+        h("h4", {}, t.share),
+        h("p", { class: "note" }, t.shareNote),
+        h(
+          "div",
+          { class: "btns" },
+          h("button", { class: "btn", "data-k": "code-copy", onclick: () => navigator.clipboard.writeText(toCode(store.profile)).then(() => this.toast(t.codeCopied), () => this.toast(t.copyFailed)) }, icon("share", { size: 18 }), t.codeCopy),
+          h("button", { class: "btn", "data-k": "code-paste", onclick: () => this.ask(t.codePaste, "", (v) => {
+            try {
+              const p = fromCode(v);
+              store.add(p.name, p.s);
+              this.toast(t.imported(1));
+            } catch {
+              this.toast(t.badCode);
+            }
+          }, "SS1-…", 2e4) }, icon("up", { size: 18 }), t.codePaste)
+        ),
         h("h4", {}, t.io),
         h("p", { class: "note" }, t.ioNote),
         file,
@@ -7318,23 +7794,23 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
           { class: "btns" },
           h("button", { class: "btn", onclick: () => file.click() }, icon("up", { size: 18 }), t.import),
           h("button", { class: "btn", onclick: () => this.download([store.profile], store.profile.name) }, icon("down", { size: 18 }), t.exportOne),
-          profiles.length > 1 && h("button", { class: "btn", onclick: () => this.download(profiles, "studiostyle-profiles") }, icon("down", { size: 18 }), t.exportAll)
+          (profiles.length > 1 || store.snippets.length > 0) && h("button", { class: "btn", onclick: () => this.download(profiles, "studiostyle-profiles", store.snippets) }, icon("down", { size: 18 }), t.exportAll)
         )
       ];
     }
-    download(profiles, name) {
-      const url = URL.createObjectURL(new Blob([serialize(profiles)], { type: "application/json" }));
+    download(profiles, name, snippets) {
+      const url = URL.createObjectURL(new Blob([serialize(profiles, snippets)], { type: "application/json" }));
       const a = h("a", { href: url, download: `${name.replace(/[\\/:*?"<>|]+/g, "-")}.studiostyle.json` });
       this.root.append(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1e4);
     }
-    import(text) {
+    import(text2) {
       const { t, store } = this;
       let r;
       try {
-        r = parseImport(text);
+        r = parseImport(text2);
       } catch (e) {
         return this.toast(e.message === "newer" ? t.newerFile : t.badFile);
       }
@@ -7345,6 +7821,8 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
           if (!css) delete s.customCss;
           store.add(p.name, s);
         }
+        const have = new Set(store.snippets.map((x) => x.text)), fresh = r.snippets.filter((x) => !have.has(x.text));
+        if (fresh.length) store.setSnippets([...store.snippets, ...fresh]);
         this.toast(t.imported(r.profiles.length));
       };
       if (!r.hasCss) return go(false);
@@ -7361,7 +7839,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
         h("h4", {}, t.general),
         line("launcher", t.launcher, t.launcherNote),
         line("shortcuts", t.shortcuts),
-        h("div", {}, [["Alt+Shift+S", t.scOpen], ["Alt+Shift+P", t.scProfile], ["Alt+Shift+F", t.scFocus]].map(([k, n]) => h("div", { class: "line" }, h("span", { class: "lbl" }, n), h("kbd", {}, k)))),
+        h("div", {}, [["Alt+Shift+S", t.scOpen], ["Alt+Shift+P", t.scProfile], ["Alt+Shift+F", t.scFocus], ["Alt+Shift+K", this.tools.t.palette], ["Alt+Shift+O", this.tools.t.find], ["Alt+Shift+U", this.tools.t.snippets], ["Alt+Shift+↑", this.tools.t.prevTurn], ["Alt+Shift+↓", this.tools.t.nextTurn]].map(([k, n]) => h("div", { class: "line" }, h("span", { class: "lbl" }, n), h("kbd", {}, k)))),
         h("h4", {}, t.version, " ", h("span", { class: "ltr" }, env.version)),
         line("updates", t.updates, t.updatesNote),
         status,
@@ -7405,8 +7883,8 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
       this.modal?.remove();
       this.modal = null;
     }
-    ask(title, value, done) {
-      const input = h("input", { class: "input", maxlength: 60, value, dir: "auto", "aria-label": this.t.profileName, placeholder: this.t.profileName });
+    ask(title, value, done, hint = this.t.profileName, max = 60) {
+      const input = h("input", { class: "input", maxlength: max, value, dir: "auto", "aria-label": title, placeholder: hint });
       const ok = () => {
         const v = input.value.trim();
         if (!v) return input.focus();
@@ -7430,14 +7908,968 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
       const en = h("button", { class: `choice${this.rtl ? "" : " main"}`, onclick: () => done() }, h("b", {}, t.welcomeGo), h("small", {}, t.welcomeGoNote));
       this.showModal(logo(40), h("h3", { style: { marginTop: "10px" } }, t.welcome), h("p", { class: "note" }, t.welcomeText), ...this.rtl ? [he, en] : [en, he]);
     }
-    toast(text, action, run, ms = 5e3) {
+    toast(text2, action, run, ms = 5e3) {
       this.root.querySelector(".toast")?.remove();
-      const el = h("div", { class: "toast", role: "status" }, h("span", { dir: "auto" }, text), action && h("button", { onclick: () => {
+      const el = h("div", { class: "toast", role: "status" }, h("span", { dir: "auto" }, text2), action && h("button", { onclick: () => {
         el.remove();
         run();
       } }, action));
       this.root.append(el);
       setTimeout(() => el.remove(), ms);
+    }
+  };
+
+  // src/ui/tool-strings.js
+  var TSTR = {
+    he: {
+      tools: "כלי שיחה",
+      find: "ניווט וחיפוש בשיחה",
+      findHint: "חיפוש בשיחה",
+      prevHit: "הקודם",
+      nextHit: "הבא",
+      toTop: "לתחילת השיחה",
+      toBottom: "לסוף השיחה",
+      export: "ייצוא השיחה",
+      snippets: "הנחיות שמורות",
+      palette: "לוח פקודות",
+      settings: "הגדרות",
+      back: "חזרה",
+      prevTurn: "להודעה הקודמת שלי",
+      nextTurn: "להודעה הבאה שלי",
+      me: "אני",
+      model: "המודל",
+      noTurns: "עדיין אין הודעות בשיחה.",
+      unread: "הודעה שטרם נטענה",
+      hits: (n) => n === 1 ? "תוצאה אחת" : n === 2 ? "שתי תוצאות" : `${n} תוצאות`,
+      noHits: "לא נמצאו תוצאות",
+      readAll: (n) => n === 1 ? "הודעה אחת טרם נטענה. טעינה" : `${n} הודעות טרם נטענו. טעינת כל השיחה`,
+      reading: (i, n) => `קריאת הודעה ${i} מתוך ${n}`,
+      exportNote: "השיחה נשמרת במחשב בלבד. מהלך החשיבה של המודל אינו נכלל.",
+      copyMd: "העתקה כטקסט מעוצב (Markdown)",
+      saveHtml: "שמירה כדף לקריאה ולהדפסה",
+      saveMd: "שמירה כקובץ Markdown",
+      exported: "הייצוא הושלם",
+      partial: (n) => `הייצוא הושלם, אבל ${n === 1 ? "הודעה אחת לא נטענה ואינה כלולה" : `${n} הודעות לא נטענו ואינן כלולות`} בו.`,
+      exportFailed: "הייצוא נכשל. כדאי לנסות שוב.",
+      stillRunning: "המודל עדיין כותב. אפשר לייצא כשהתשובה תושלם.",
+      snippetsNote: "כאן שומרים הנחיות שחוזרים אליהן, ומוסיפים אותן לתיבת הכתיבה בלחיצה.",
+      newSnippet: "הנחיה חדשה",
+      keepCurrent: "שמירת הטקסט שבתיבת הכתיבה",
+      addSamples: "הוספת דוגמאות",
+      edit: "עריכה",
+      remove: "מחיקה",
+      removed: (n) => `ההנחיה ״${n}״ נמחקה`,
+      snippetName: "שם ההנחיה",
+      snippetText: "תוכן ההנחיה",
+      fieldsNote: "שדה בסוגריים מסולסלים כפולים, כמו {{נושא}}, יוצג למילוי לפני ההוספה.",
+      save: "שמירה",
+      cancel: "ביטול",
+      insert: "הוספה לתיבת הכתיבה",
+      noComposer: "אין בדף הזה תיבת כתיבה",
+      snippetHint: "הנחיה שמורה",
+      samples: [["סיכום לנקודות", "סכם את הטקסט הבא לנקודות עיקריות, בעברית ברורה, ולבסוף הוסף משפט מסכם אחד:\n\n{{הטקסט}}"], ["הסבר פשוט", "הסבר לי את הנושא {{נושא}} במילים פשוטות, עם דוגמה אחת מחיי היום־יום."], ["שיפור ניסוח", "שפר את הניסוח של הטקסט הבא בלי לשנות את המשמעות, ופרט בקצרה מה שינית:\n\n{{הטקסט}}"], ["בדיקת קוד", "עבור על הקוד הבא. ציין באגים, מקרי קצה ובעיות אבטחה לפי סדר חשיבות, והצע תיקון לכל אחד:\n\n{{הקוד}}"], ["תרגום", "תרגם ל{{שפת היעד}} בשפה טבעית, ושמור על המונחים המקצועיים:\n\n{{הטקסט}}"]],
+      paletteHint: "מה תרצו לעשות? למשל: כהה, ייצוא, גופן",
+      noCommand: "לא נמצאה פקודה מתאימה",
+      turnOn: "הפעלה",
+      turnOff: "כיבוי",
+      ready: "התשובה מוכנה",
+      draftFound: "נמצאה טיוטה שלא נשלחה",
+      restore: "שחזור",
+      count: (w, c) => `מילים: ${w} · תווים: ${c}`
+    },
+    en: {
+      tools: "Chat tools",
+      find: "Navigate and search",
+      findHint: "Search this conversation",
+      prevHit: "Previous",
+      nextHit: "Next",
+      toTop: "To the start",
+      toBottom: "To the end",
+      export: "Export conversation",
+      snippets: "Saved prompts",
+      palette: "Command palette",
+      settings: "Settings",
+      back: "Back",
+      prevTurn: "My previous message",
+      nextTurn: "My next message",
+      me: "Me",
+      model: "Model",
+      noTurns: "No messages yet.",
+      unread: "Message not loaded yet",
+      hits: (n) => n === 1 ? "1 result" : `${n} results`,
+      noHits: "No results",
+      readAll: (n) => n === 1 ? "1 message not loaded yet. Load it" : `${n} messages not loaded yet. Load all`,
+      reading: (i, n) => `Reading message ${i} of ${n}`,
+      exportNote: "Saved on your computer only. The model’s thoughts are not included.",
+      copyMd: "Copy as Markdown",
+      saveHtml: "Save as a page to read or print",
+      saveMd: "Save as a Markdown file",
+      exported: "Export finished",
+      partial: (n) => `Export finished, but ${n === 1 ? "1 message" : `${n} messages`} could not be loaded and ${n === 1 ? "is" : "are"} missing.`,
+      exportFailed: "Export failed. Try again.",
+      stillRunning: "The model is still writing. Export when the reply is complete.",
+      snippetsNote: "Keep prompts you use often here and add them to the prompt box with one click.",
+      newSnippet: "New prompt",
+      keepCurrent: "Save the text in the prompt box",
+      addSamples: "Add examples",
+      edit: "Edit",
+      remove: "Delete",
+      removed: (n) => `“${n}” deleted`,
+      snippetName: "Name",
+      snippetText: "Prompt text",
+      fieldsNote: "A field in double braces, like {{topic}}, is filled in before inserting.",
+      save: "Save",
+      cancel: "Cancel",
+      insert: "Add to the prompt box",
+      noComposer: "This page has no prompt box",
+      snippetHint: "Saved prompt",
+      samples: [["Summary in points", "Summarize the following text as key points and end with one concluding sentence:\n\n{{text}}"], ["Explain simply", "Explain {{topic}} in simple words, with one everyday example."], ["Improve wording", "Improve the wording of this text without changing its meaning, and briefly list what you changed:\n\n{{text}}"], ["Code review", "Review this code. List bugs, edge cases and security issues by importance, with a fix for each:\n\n{{code}}"], ["Translate", "Translate into {{target language}} naturally, keeping professional terms:\n\n{{text}}"]],
+      paletteHint: "What would you like to do? Try: dark, export, font",
+      noCommand: "No matching command",
+      turnOn: "Turn on",
+      turnOff: "Turn off",
+      ready: "Reply ready",
+      draftFound: "An unsent draft was found",
+      restore: "Restore",
+      count: (w, c) => `${w} words · ${c} characters`
+    }
+  };
+
+  // src/core/conversation.js
+  var SKIP2 = `${SITE.thoughts}, .author-label, .turn-footer, .actions-container, button:not(.image-lightbox-trigger), script, style, ${SITE.icons}`;
+  var clean = (s) => s.replace(/\u200b/g, "").replace(/[ \t\n\r]+/g, " ");
+  var isUser = (turn) => !!turn.querySelector(SITE.userTurn);
+  var turnsOf = (doc = document) => [...doc.querySelectorAll(SITE.turn)];
+  var blocksOf = (turn) => [...turn.querySelectorAll(SITE.markdown)].filter((b) => !b.parentElement.closest(SITE.markdown) && !b.closest(SITE.thoughts));
+  var composerOf = (doc = document) => [...doc.querySelectorAll(`${SITE.composer} textarea`)].find((t) => t.checkVisibility?.() ?? true) || null;
+  var isRunning = (doc = document) => !!doc.querySelector(SITE.running);
+  var titleOf = (doc = document) => clean(doc.querySelector(`${SITE.toolbar} h1`)?.textContent || "").trim() || "AI Studio";
+  var BLOCK = "p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr,details,ms-code-block,.katex-display,div,section";
+  var tex = (el) => el.querySelector("annotation")?.textContent.trim() || el.textContent.trim();
+  function codeOf(el) {
+    const code2 = el.querySelector("pre code") || el.querySelector("pre") || el;
+    const own = el.closest("ms-code-block")?.getAttribute("data-test-language");
+    const cls = [...code2.classList, ...code2.querySelector('[class*="language-"]')?.classList || []].join(" ").match(/language-([\w+#-]+)/)?.[1];
+    const head = el.localName === "ms-code-block" ? el.querySelector(".title-text")?.textContent.trim() : "";
+    return { lang: (own || cls || head || "").toLowerCase().replace(/\s.*$/, ""), text: code2.textContent.replace(/\n+$/, "") };
+  }
+  function inline(node) {
+    let out = "";
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) {
+        out += clean(n.data);
+        continue;
+      }
+      if (n.nodeType !== 1 || n.matches(SKIP2)) continue;
+      const wrap = (m) => {
+        const t = inline(n), x = t.trim();
+        return x ? t.replace(x, () => `${m}${x}${m}`) : t;
+      };
+      const tag = n.localName;
+      if (n.matches(".katex")) out += `$${tex(n)}$`;
+      else if (tag === "br") out += "\n";
+      else if (tag === "strong" || tag === "b") out += wrap("**");
+      else if (tag === "em" || tag === "i") out += wrap("*");
+      else if (tag === "del" || tag === "s") out += wrap("~~");
+      else if (tag === "code" || n.matches(".inline-code")) {
+        const t = n.textContent;
+        out += t.includes("`") ? `\`\` ${t} \`\`` : `\`${t}\``;
+      } else if (tag === "a") out += /^https?:/.test(n.href) ? `[${inline(n).trim()}](${n.href})` : inline(n);
+      else if (tag === "img") out += /^https?:/.test(n.src) ? `![${n.alt}](${n.src})` : "";
+      else out += inline(n);
+    }
+    return out;
+  }
+  function toMarkdown(el) {
+    const parts = [];
+    const list = (l, depth) => [...l.querySelectorAll("li")].filter((x) => x.parentElement.closest("ul,ol") === l).map((li, i) => {
+      const mark = l.localName === "ol" ? `${(l.start || 1) + i}. ` : "- ";
+      const box = li.querySelector("mat-checkbox"), done = box && box.closest("li") === li ? box.matches(".mat-mdc-checkbox-checked") || box.querySelector("input")?.checked ? "[x] " : "[ ] " : "";
+      const body = done + block(li, depth + 1).join("\n\n").replace(/\n\n(?=\s*(?:- |\d+\. ))/g, "\n");
+      return mark + body.replace(/\n(?=.)/g, `
+${" ".repeat(mark.length)}`);
+    }).join("\n");
+    function block(node, depth = 0) {
+      const out = [];
+      let run = "";
+      const flush = () => {
+        const t = run.replace(/ *\n */g, "\n").trim();
+        if (t) out.push(t);
+        run = "";
+      };
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) {
+          run += clean(n.data);
+          continue;
+        }
+        if (n.nodeType !== 1 || n.matches(SKIP2)) continue;
+        const tag = n.localName;
+        if (!n.matches(BLOCK) && !n.querySelector(BLOCK)) {
+          run += inline({ childNodes: [n] });
+          continue;
+        }
+        flush();
+        if (tag === "ms-code-block" || tag === "pre") {
+          const c = codeOf(n), f = c.text.includes("```") ? "````" : "```";
+          out.push(`${f}${c.lang}
+${c.text}
+${f}`);
+        } else if (n.matches(".katex-display")) out.push(`$$
+${tex(n)}
+$$`);
+        else if (/^h[1-6]$/.test(tag)) out.push(`${"#".repeat(+tag[1])} ${inline(n).trim()}`);
+        else if (tag === "p") {
+          const t = inline(n).replace(/ *\n */g, "  \n").trim();
+          if (t) out.push(t);
+        } else if (tag === "ul" || tag === "ol") out.push(list(n, depth));
+        else if (tag === "hr") out.push("---");
+        else if (tag === "blockquote") out.push(block(n).join("\n\n").replace(/^/gm, "> "));
+        else if (tag === "table") {
+          const rows = [...n.querySelectorAll("tr")].map((r) => [...r.querySelectorAll("th,td")].map((c) => inline(c).trim().replace(/\|/g, "\\|").replace(/\n/g, "<br>")));
+          if (rows.length) out.push([rows[0], rows[0].map(() => "---"), ...rows.slice(1)].map((r) => `| ${r.join(" | ")} |`).join("\n"));
+        } else out.push(...block(n, depth));
+      }
+      flush();
+      return out;
+    }
+    if (el.matches(".user-chunk, .very-large-text-container") && !el.querySelector(SITE.cmark)) return el.textContent.trim();
+    parts.push(...block(el));
+    return parts.join("\n\n");
+  }
+  var esc2 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var KEEP = /* @__PURE__ */ new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "blockquote", "strong", "b", "em", "i", "del", "s", "sup", "sub", "mark", "kbd", "u", "br", "hr", "a"]);
+  function toHtml(el) {
+    let out = "";
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) {
+        out += esc2(n.data);
+        continue;
+      }
+      if (n.nodeType !== 1 || n.matches(SKIP2)) continue;
+      const tag = n.localName, dir = n.getAttribute("dir");
+      if (tag === "ms-code-block" || tag === "pre") out += `<pre dir="ltr"><code>${esc2(codeOf(n).text)}</code></pre>`;
+      else if (n.matches(".katex")) out += `<code dir="ltr">${esc2(tex(n))}</code>`;
+      else if (tag === "code" || n.matches(".inline-code")) out += `<code>${esc2(n.textContent)}</code>`;
+      else if (tag === "br" || tag === "hr") out += `<${tag}>`;
+      else if (tag === "td" && n.closest(".table-header")) out += `<th>${toHtml(n)}</th>`;
+      else if (KEEP.has(tag)) out += `<${tag}${dir === "rtl" || dir === "ltr" ? ` dir="${dir}"` : ""}${tag === "a" && /^https?:/.test(n.href) ? ` href="${esc2(n.href)}"` : ""}>${toHtml(n)}</${tag}>`;
+      else out += toHtml(n);
+    }
+    return out;
+  }
+  var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function scrollerOf(el) {
+    for (let p = el?.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+    return document.scrollingElement;
+  }
+  var Conversation = class {
+    constructor(doc = document) {
+      this.doc = doc;
+      this.seen = /* @__PURE__ */ new Map();
+    }
+    /** Remember what is rendered now; returns every message in order, with text where known. */
+    read() {
+      const turns = turnsOf(this.doc), out = [], live = /* @__PURE__ */ new Set();
+      for (const el of turns) {
+        const key = el.id || el;
+        live.add(key);
+        const boxes = blocksOf(el);
+        let hit = this.seen.get(key);
+        if (boxes.length) {
+          const text2 = boxes.map((b) => b.textContent).join("\n");
+          if (hit?.raw !== text2) {
+            hit = { raw: text2, text: clean(this.plain(boxes)).trim(), heads: [...el.querySelectorAll("ms-cmark-node :is(h1,h2,h3)")].filter((x) => !x.closest(SITE.thoughts)).map((x) => clean(x.textContent).trim()).filter(Boolean) };
+            this.seen.set(key, hit);
+          }
+        }
+        out.push({ el, key, user: isUser(el), known: !!hit, text: hit?.text || "", heads: hit?.heads || [], rendered: boxes.length > 0 });
+      }
+      for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
+      return out;
+    }
+    plain(boxes) {
+      let out = "";
+      for (const b of boxes) {
+        const w = this.doc.createTreeWalker(b, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) => n.nodeType === 1 ? n.matches(SKIP2) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_ACCEPT);
+        for (let n; n = w.nextNode(); ) out += n.nodeType === 3 ? n.data : n.matches(BLOCK) || n.localName === "li" ? "\n" : "";
+      }
+      return out;
+    }
+    /** Walk through the whole conversation, bringing unrendered messages into view, then return to where the reader was. */
+    async collect(progress = () => {
+    }, make = (el) => ({ md: blocksOf(el).map(toMarkdown).join("\n\n"), html: blocksOf(el).map((b) => b.matches(".user-chunk") && !b.querySelector(SITE.cmark) ? `<p>${esc2(b.textContent.trim()).replace(/\n/g, "<br>")}</p>` : toHtml(b)).join("") })) {
+      const turns = turnsOf(this.doc), scroller = scrollerOf(turns[0]), at = scroller.scrollTop, out = [];
+      let missing = 0;
+      for (let i = 0; i < turns.length; i++) {
+        const el = turns[i];
+        progress(i + 1, turns.length);
+        if (!blocksOf(el).length && !el.querySelector(SITE.thoughts)) {
+          el.scrollIntoView({ block: "start", behavior: "instant" });
+          for (let k = 0; k < 24 && !blocksOf(el).length; k++) await wait(50);
+          if (!blocksOf(el).length && !el.querySelector("ms-thought-chunk, img, audio, video")) missing++;
+        }
+        const c = make(el);
+        if (c.md || c.html) out.push({ user: isUser(el), ...c });
+      }
+      this.read();
+      scroller.scrollTo({ top: at, behavior: "instant" });
+      return { messages: out, missing };
+    }
+  };
+  var asMarkdown = (title, messages2, names) => `# ${title}
+
+${messages2.map((m) => `## ${m.user ? names[0] : names[1]}
+
+${m.md}`).join("\n\n")}
+`;
+  function asHtml(title, messages2, names, lang) {
+    const all = messages2.map((m) => m.md).join("\n"), rtl = detectDir(all) === "rtl";
+    return `<!DOCTYPE html>
+<html lang="${rtl ? "he" : "en"}" dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc2(title)}</title><style>
+:root{color-scheme:light dark}body{max-width:760px;margin:0 auto;padding:40px 20px 80px;font:17px/1.75 Heebo,"Segoe UI",Arial,sans-serif;color:light-dark(#22222b,#e6e6ee);background:light-dark(#fff,#16161d)}
+h1{font-size:1.7em;line-height:1.3}article{margin:28px 0}article>b{display:block;font-size:.85em;color:light-dark(#66667a,#a5a5b8);margin-bottom:6px}.me{background:light-dark(#f0effc,#26253c);border-radius:16px;padding:14px 20px}.me>:last-child{margin-bottom:0}
+pre{background:light-dark(#f5f5f8,#0f0f15);border:1px solid light-dark(#e2e2ea,#32323f);border-radius:12px;padding:14px 16px;overflow:auto;text-align:left;font-size:.85em;line-height:1.5}code{font-family:Consolas,Menlo,monospace;unicode-bidi:isolate}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid light-dark(#dcdce6,#3a3a48);padding:7px 11px;text-align:start}blockquote{margin-inline:0;padding-inline-start:16px;border-inline-start:3px solid light-dark(#c9c9d8,#4a4a5c)}a{color:light-dark(#4438ca,#a29bff)}
+@media print{body{padding:0;max-width:none}pre{white-space:pre-wrap}article{break-inside:auto}}</style></head><body><h1 dir="auto">${esc2(title)}</h1>
+${messages2.map((m) => `<article class="${m.user ? "me" : "model"}" dir="${detectDir(m.md) || (rtl ? "rtl" : "ltr")}"><b dir="${lang === "he" ? "rtl" : "ltr"}">${esc2(m.user ? names[0] : names[1])}</b>${m.html}</article>`).join("\n")}
+</body></html>`;
+  }
+  function insertText(box, text2) {
+    box.focus();
+    if (box.ownerDocument.execCommand?.("insertText", false, text2)) return;
+    box.setRangeText(text2, box.selectionStart, box.selectionEnd, "end");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // src/ui/tools.js
+  var LOOK = `
+.rail{position:fixed;width:30px;display:grid;gap:2px;opacity:.72;transition:opacity .15s}
+.rail:hover,.rail:focus-within,.rail[data-open]{opacity:1}
+.rail .ib{width:30px;height:32px;border-radius:9px}
+.rail .ib[aria-expanded=true]{background:var(--active);color:var(--text)}
+.pop{position:fixed;width:min(350px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 100px));display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 18px 54px rgba(0,0,0,.24);overflow:hidden}
+.pop>.ph{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}.pop .ph h3{flex:1;font-size:16.5px}
+.pop .ph .ib{width:30px;height:30px}
+.pop>.pb{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin}
+.pop .search{padding:0 14px 8px;display:flex;gap:6px;align-items:center}.pop .search .input{flex:1}
+.pop .search .ib{width:32px;height:32px}
+.it{display:block;width:100%;text-align:start;padding:8px 10px;border-radius:10px;line-height:1.4;overflow-wrap:anywhere}
+.it:hover,.it[data-on]{background:var(--hover)}.it[aria-current]{background:var(--active)}
+.it.sub{padding-block:4px;padding-inline-start:26px;font-size:13.5px;color:var(--muted)}
+.it.me{font-weight:500}.it b{color:var(--link);font-weight:600}.it small{display:block;color:var(--muted);font-size:13px}
+.clamp,.it small.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.snip{display:flex;align-items:center;gap:2px}.snip .it{flex:1;min-width:0}.snip .ib{width:30px;height:30px}
+.pop .btn{width:100%;justify-content:flex-start;margin-top:8px}.pop .btns .btn{width:auto}
+.area{width:100%;min-height:130px;margin-top:8px;padding:10px 12px;resize:vertical;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;line-height:1.6}
+.pal{position:fixed;inset:0;background:rgba(0,0,0,.32);display:grid;justify-items:center;align-items:start;padding:12vh 12px 0}
+.pal .box{width:min(580px,100%);max-height:66vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border-strong);border-radius:18px;box-shadow:0 24px 80px rgba(0,0,0,.35);overflow:hidden}
+.pal .q{padding:14px;border-bottom:1px solid var(--border)}.pal .q .input{height:44px;font-size:16.5px}
+.pal .ls{overflow-y:auto;padding:8px;scrollbar-width:thin}
+.pal .it{display:flex;align-items:center;gap:11px;padding:8px 11px}.pal .it svg{color:var(--muted);flex:none}.pal .it span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pal .it small{display:inline;white-space:nowrap}
+.count{position:fixed;padding:2px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums;pointer-events:none!important;white-space:nowrap}
+.pal kbd{padding:1px 8px;border-bottom-width:1px;color:var(--muted);background:none}`;
+  var DRAFT = "studiostyle-draft";
+  var DONE = "✓ ";
+  var Tools = class {
+    constructor(store, engine, panel) {
+      Object.assign(this, { store, engine, panel, talk: new Conversation(), view: null, query: "" });
+      this.host = document.createElement("ss-tools");
+      this.host.style.cssText = "all:initial";
+      this.shadow = this.host.attachShadow({ mode: "open" });
+      this.root = h("div", { class: "root", style: { zIndex: 2147483500 } });
+      this.shadow.append(h("style", {}, CSS_TEXT + LOOK), this.root);
+      for (const t of ["keydown", "keyup", "keypress"]) this.root.addEventListener(t, (e) => {
+        if (!(e.altKey && e.shiftKey)) e.stopPropagation();
+      });
+      this.root.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") this.close();
+      });
+    }
+    get t() {
+      return TSTR[this.store.prefs.lang];
+    }
+    get li() {
+      return this.panel.li;
+    }
+    get on() {
+      return this.store.prefs.enabled;
+    }
+    get s() {
+      return this.store.settings;
+    }
+    mount() {
+      const attach = () => {
+        if (document.body && this.host.parentNode !== document.body) document.body.append(this.host);
+      };
+      attach();
+      new MutationObserver(attach).observe(document.body, { childList: true });
+      this.store.subscribe((_, why) => {
+        if (why !== "saved") this.render();
+      });
+      this.engine.onChange = () => this.soon();
+      addEventListener("resize", () => this.place());
+      this.sizes = new ResizeObserver(() => this.place());
+      document.addEventListener("scroll", () => this.markSoon(), { capture: true, passive: true });
+      document.addEventListener("input", (e) => {
+        if (e.target === composerOf()) this.typed(e.target);
+      }, true);
+      document.addEventListener("pointerdown", (e) => {
+        const p = e.composedPath();
+        if (this.view && !p.includes(this.host) && !p.includes(this.panel.host)) this.close();
+      }, true);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) this.untitle();
+      });
+      this.render();
+      this.tick();
+    }
+    // ---- keeping up with the page -------------------------------------------
+    soon() {
+      this.timer ||= setTimeout(() => {
+        this.timer = null;
+        this.tick();
+      }, 350);
+    }
+    tick() {
+      if (!this.on) return;
+      this.watchRun();
+      const n = turnsOf().length;
+      if (n !== this.count) {
+        this.count = n;
+        this.render(true);
+      }
+      if (n && (this.s.rail || this.view === "find")) this.talk.read();
+      if (this.view === "find") this.renderFind();
+      this.offerDraft();
+      this.place();
+    }
+    watchRun() {
+      const now = isRunning();
+      if (now) this.dropDraft();
+      if (this.running && !now && document.hidden && this.s.doneAlert !== "off") {
+        if (!document.title.startsWith(DONE)) {
+          this.title = document.title;
+          document.title = this.mine = `${DONE}${this.t.ready}`;
+        }
+        if (this.s.doneAlert === "sound") this.chime();
+      }
+      this.running = now;
+    }
+    untitle() {
+      if (this.mine && document.title === this.mine) document.title = this.title;
+      this.mine = null;
+    }
+    chime() {
+      try {
+        const a = new AudioContext();
+        [[587, 0], [880, 0.16]].forEach(([f, at]) => {
+          const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + at;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(0.12, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(1e-3, t0 + 0.5);
+          o.connect(g).connect(a.destination);
+          o.start(t0);
+          o.stop(t0 + 0.55);
+        });
+        setTimeout(() => a.close(), 1200);
+      } catch {
+      }
+    }
+    // ---- drafts and counter -------------------------------------------------
+    typed(box) {
+      this.place();
+      if (!this.s.draft) return;
+      if (!box.value.trim()) return this.dropDraft();
+      clearTimeout(this.draftTimer);
+      this.draftTimer = setTimeout(() => {
+        if (box.value.trim()) try {
+          sessionStorage.setItem(DRAFT, JSON.stringify({ path: location.pathname, text: box.value.slice(0, 2e5) }));
+        } catch {
+        }
+      }, 400);
+    }
+    dropDraft() {
+      clearTimeout(this.draftTimer);
+      try {
+        sessionStorage.removeItem(DRAFT);
+      } catch {
+      }
+    }
+    offerDraft() {
+      if (this.offered) return;
+      const box = composerOf();
+      if (!box) return;
+      this.offered = true;
+      if (!this.s.draft) return;
+      let d = null;
+      try {
+        d = JSON.parse(sessionStorage.getItem(DRAFT));
+      } catch {
+      }
+      if (!d || d.path !== location.pathname || typeof d.text !== "string" || d.text.trim().length < 10 || box.value.trim()) return;
+      this.panel.toast(this.t.draftFound, this.t.restore, () => {
+        const b = composerOf();
+        if (b && !b.value.trim()) insertText(b, d.text);
+      }, 15e3);
+    }
+    // ---- layout -------------------------------------------------------------
+    region() {
+      return document.querySelector(SITE.main) || document.querySelector(SITE.editor) || document.querySelector(SITE.chat);
+    }
+    place() {
+      const el = this.region(), rail = this.root.querySelector(".rail");
+      if (el !== this.watched) {
+        this.sizes?.disconnect();
+        if (el) this.sizes?.observe(el);
+        this.watched = el;
+      }
+      const r = el?.getBoundingClientRect(), rtl = this.s.siteDir === "rtl";
+      const fits = r && r.width >= 560 && r.height > 320;
+      if (rail) {
+        rail.hidden = !fits;
+        if (fits) {
+          rail.style.top = `${Math.round(r.top + 84)}px`;
+          rail.style.left = `${Math.round(rtl ? r.right - 33 : r.left + 3)}px`;
+        }
+      }
+      const pop = this.root.querySelector(".pop");
+      if (pop) {
+        const w = pop.offsetWidth, x = fits ? rtl ? r.right - 42 - w : r.left + 42 : (innerWidth - w) / 2;
+        pop.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, x))}px`;
+        pop.style.top = `${fits ? Math.round(r.top + 84) : 70}px`;
+        pop.style.maxHeight = `${Math.min(560, innerHeight - (fits ? r.top + 100 : 90))}px`;
+      }
+      this.root.querySelector(".count")?.remove();
+      const box = this.on && this.s.counter && composerOf();
+      if (box && box.value.trim()) {
+        const c = box.closest(SITE.composerBox) || box, b = c.getBoundingClientRect(), v = box.value;
+        const words = v.trim().split(/\s+/).length;
+        const el2 = h("div", { class: "count" }, this.t.count(words.toLocaleString(), [...v].length.toLocaleString()));
+        this.root.append(el2);
+        el2.style.top = `${b.top - el2.offsetHeight - 5}px`;
+        el2.style.left = `${rtl ? b.left + 14 : b.right - el2.offsetWidth - 14}px`;
+      }
+    }
+    paint() {
+      for (const [k, v] of Object.entries(themeVars(this.panel.pal()))) this.root.style.setProperty(k, v);
+      this.root.style.colorScheme = this.engine.mode;
+    }
+    render(keepOpen = false) {
+      this.paint();
+      this.root.dir = this.panel.rtl ? "rtl" : "ltr";
+      this.root.lang = this.store.prefs.lang;
+      this.root.querySelector(".rail")?.remove();
+      if (!this.on) {
+        this.close();
+        this.root.replaceChildren();
+        return;
+      }
+      if (this.s.rail && this.region()) {
+        const has = turnsOf().length > 0, b = (ic, label, run, view, kb) => h("button", { class: "ib", "aria-label": label, title: kb ? `${label} (${kb})` : label, "data-k": `t-${view || ic}`, "aria-expanded": view ? String(this.view === view) : null, onclick: run }, icon(ic, { size: 18, flip: ic === "list" }));
+        this.root.prepend(h(
+          "div",
+          { class: "rail", role: "toolbar", "aria-orientation": "vertical", "aria-label": this.t.tools, "data-open": !!this.view },
+          has && b("list", this.t.find, () => this.toggle("find"), "find", "Alt+Shift+O"),
+          has && b("top", this.t.toTop, () => this.edge(false)),
+          has && b("bottom", this.t.toBottom, () => this.edge(true)),
+          has && b("file", this.t.export, () => this.toggle("export"), "export"),
+          b("bookmark", this.t.snippets, () => this.toggle("snippets"), "snippets", "Alt+Shift+U"),
+          b("command", this.t.palette, () => this.palette(), null, "Alt+Shift+K")
+        ));
+      }
+      if (this.view && !keepOpen && this.view !== "edit") this.show(this.view);
+      this.place();
+    }
+    // ---- windows ------------------------------------------------------------
+    toggle(view) {
+      this.view === view ? this.close() : this.show(view);
+    }
+    close() {
+      if (!this.view && !this.root.querySelector(".pal")) return;
+      this.view = null;
+      this.query = "";
+      this.unmark();
+      this.root.querySelectorAll(".pop,.pal").forEach((x) => x.remove());
+      this.root.querySelectorAll(".rail [aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+      this.root.querySelector(".rail")?.removeAttribute("data-open");
+      if (this.back?.isConnected) this.back.focus({ preventScroll: true });
+      this.back = null;
+    }
+    show(view) {
+      if (!this.on) return;
+      if (!this.view) this.back = document.activeElement;
+      this.view = view;
+      this.engine.loadFonts(["heebo", "inter"]);
+      const [title, body] = { find: () => this.find(), export: () => this.exporter(), snippets: () => this.snippets() }[view]();
+      this.window(title, body);
+    }
+    window(title, body, back) {
+      this.root.querySelectorAll(".pop,.pal").forEach((x) => x.remove());
+      this.root.append(h("section", { class: "pop", role: "dialog", "aria-label": title }, h("div", { class: "ph" }, back && this.panel.ib("more", this.t.back, back, {}, !this.panel.rtl ? true : false), h("h3", {}, title), this.panel.ib("close", this.panel.t.close, () => this.close())), ...body));
+      this.root.querySelectorAll(".rail [aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.k === `t-${this.view}`)));
+      this.place();
+      this.root.querySelector(".pop :is(input,textarea,.it,.btn)")?.focus({ preventScroll: true });
+      if (this.view === "find") this.renderFind();
+    }
+    // ---- outline and search -------------------------------------------------
+    find() {
+      const { t } = this;
+      const input = h("input", { class: "input", type: "search", placeholder: t.findHint, "aria-label": t.findHint, value: this.query, "data-k": "find", oninput: (e) => {
+        this.query = e.target.value;
+        this.hit = -1;
+        this.renderFind();
+      }, onkeydown: (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this.step(e.shiftKey ? -1 : 1);
+        }
+      } });
+      this.hit = -1;
+      this.talk.read();
+      return [t.find, [h("div", { class: "search" }, input, this.panel.ib("prev", t.prevHit, () => this.step(-1)), this.panel.ib("next", t.nextHit, () => this.step(1))), h("div", { class: "pb", "data-find": true })]];
+    }
+    renderFind() {
+      const box = this.shadow.querySelector("[data-find]");
+      if (!box) return;
+      const { t } = this, list = this.talk.read(), q2 = this.query.trim().toLowerCase();
+      const unknown = list.filter((m) => !m.known).length;
+      const more = unknown > 0 && h("button", { class: "btn", onclick: (e) => this.readAll(e.currentTarget) }, t.readAll(unknown));
+      const out = [];
+      this.hits = [];
+      if (!q2) {
+        this.unmark();
+        list.forEach((m) => {
+          if (m.user) out.push(h("button", { class: "it me", dir: detectDir(m.text) || null, "data-turn": m.key, onclick: () => this.jump(m.el) }, h("span", { class: "clamp" }, m.text.slice(0, 160) || t.unread)));
+          m.heads.slice(0, 12).forEach((x, i) => out.push(h("button", { class: "it sub", dir: detectDir(x) || null, onclick: () => this.jump(m.el, i) }, x.slice(0, 120))));
+        });
+        if (!out.length) out.push(h("p", { class: "note" }, t.noTurns));
+      } else {
+        for (const m of list) {
+          const low = m.text.toLowerCase();
+          for (let i = low.indexOf(q2), n = 0; i >= 0; i = low.indexOf(q2, i + q2.length), n++) this.hits.push({ m, i, n });
+        }
+        out.push(h("p", { class: "note", role: "status" }, this.hits.length ? t.hits(this.hits.length) : t.noHits));
+        this.hits.slice(0, 200).forEach((x, k) => {
+          const a = Math.max(0, x.i - 36), text2 = x.m.text, end = x.i + q2.length;
+          out.push(h("button", { class: "it", dir: detectDir(text2.slice(a, end + 60)) || null, "data-on": k === this.hit, onclick: () => {
+            this.hit = k;
+            this.goHit();
+          } }, h("small", {}, x.m.user ? this.names[0] : this.names[1]), a ? "…" : "", text2.slice(a, x.i), h("b", {}, text2.slice(x.i, end)), text2.slice(end, end + 60)));
+        });
+        this.markAll(q2);
+      }
+      if (more) out.push(more);
+      const sig = out.map((x) => x.textContent).join("|") + this.hit;
+      if (box.childNodes.length && sig === this.findSig) return;
+      const focused = [...box.children].indexOf(this.shadow.activeElement);
+      this.findSig = sig;
+      box.replaceChildren(...out);
+      if (focused >= 0) box.children[focused]?.focus({ preventScroll: true });
+      this.mark();
+    }
+    get names() {
+      return [this.s.nameMe || this.t.me, this.s.nameModel || this.t.model];
+    }
+    async readAll(btn) {
+      btn.disabled = true;
+      await this.talk.collect((i, n) => {
+        btn.textContent = this.t.reading(i, n);
+      }, () => ({}));
+      this.findSig = null;
+      this.renderFind();
+    }
+    step(d) {
+      if (!this.query.trim()) return this.turn(d);
+      if (!this.hits?.length) return;
+      this.hit = (this.hit + d + this.hits.length) % this.hits.length;
+      if (this.hit < 0) this.hit = this.hits.length - 1;
+      this.goHit();
+    }
+    async goHit() {
+      const x = this.hits[this.hit];
+      if (!x) return;
+      this.shadow.querySelectorAll("[data-find] .it").forEach((b, i) => b.toggleAttribute("data-on", i === this.hit));
+      this.shadow.querySelector("[data-find] .it[data-on]")?.scrollIntoView({ block: "nearest" });
+      const q2 = this.query.trim().toLowerCase();
+      let ranges = this.ranges(x.m.el, q2);
+      if (!ranges.length) {
+        this.jump(x.m.el, null, "instant");
+        await new Promise((r2) => setTimeout(r2, 350));
+        ranges = this.ranges(x.m.el, q2);
+      }
+      this.markAll(q2);
+      const r = ranges[Math.min(x.n, ranges.length - 1)];
+      if (!r) return this.jump(x.m.el);
+      if (globalThis.CSS?.highlights) CSS.highlights.set("ss-found", new Highlight(r));
+      this.scrollTo(r.getBoundingClientRect().top, x.m.el, innerHeight / 3);
+    }
+    ranges(el, q2) {
+      const nodes = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) => n.nodeType === 1 ? n.matches(SKIP2) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT);
+      let all = "";
+      for (let n; n = w.nextNode(); ) {
+        nodes.push([all.length, n]);
+        all += n.data.replace(/[\n\t]/g, " ");
+      }
+      const at = (i) => {
+        let k = nodes.length - 1;
+        while (k > 0 && nodes[k][0] > i) k--;
+        return [nodes[k][1], i - nodes[k][0]];
+      };
+      const low = all.toLowerCase(), out = [];
+      if (low.length !== all.length) return out;
+      for (let i = low.indexOf(q2); i >= 0 && out.length < 500; i = low.indexOf(q2, i + q2.length)) {
+        const r = new Range(), [a, x] = at(i), [b, y] = at(i + q2.length - 1);
+        r.setStart(a, x);
+        r.setEnd(b, y + 1);
+        out.push(r);
+      }
+      return out;
+    }
+    markAll(q2) {
+      if (globalThis.CSS?.highlights) CSS.highlights.set("ss-find", new Highlight(...turnsOf().flatMap((el) => this.ranges(el, q2))));
+    }
+    unmark() {
+      globalThis.CSS?.highlights?.delete("ss-find");
+      globalThis.CSS?.highlights?.delete("ss-found");
+    }
+    // ---- moving around ------------------------------------------------------
+    scrollTo(top, el, room = 76, behavior) {
+      const s = scrollerOf(el), base = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top;
+      s.scrollBy({ top: top - base - room, behavior: behavior || (this.s.calm || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") });
+    }
+    jump(el, head, behavior) {
+      const target = () => head != null && [...el.querySelectorAll("ms-cmark-node :is(h1,h2,h3)")].filter((x) => !x.closest("ms-thought-chunk"))[head] || el;
+      this.scrollTo(target().getBoundingClientRect().top, el, 76, behavior);
+      if (behavior !== "instant") {
+        clearTimeout(this.land);
+        this.land = setTimeout(() => {
+          if (Math.abs(target().getBoundingClientRect().top - (scrollerOf(el).getBoundingClientRect?.().top || 0) - 76) > 40) this.scrollTo(target().getBoundingClientRect().top, el, 76);
+        }, 700);
+      }
+    }
+    edge(bottom) {
+      const list = turnsOf();
+      if (!list.length) return;
+      const s = scrollerOf(list[0]);
+      s.scrollTo({ top: bottom ? s.scrollHeight : 0, behavior: this.s.calm ? "instant" : "smooth" });
+    }
+    current() {
+      const list = turnsOf().filter((x) => x.querySelector(`${SITE.turnBox}.user`));
+      if (!list.length) return [list, -1];
+      const top = Math.max(0, scrollerOf(list[0]).getBoundingClientRect().top);
+      let k = -1;
+      list.forEach((el, i) => {
+        if (el.getBoundingClientRect().top - top <= 90) k = i;
+      });
+      return [list, k];
+    }
+    /** To my previous or next message. */
+    turn(d) {
+      const [list, k] = this.current();
+      if (!list.length) return;
+      let n = k + d;
+      if (d < 0 && k >= 0) {
+        const s = scrollerOf(list[k]).getBoundingClientRect().top;
+        if (list[k].getBoundingClientRect().top - s < 40) n = k;
+      }
+      if (n < 0) return this.edge(false);
+      if (n >= list.length) return this.edge(true);
+      this.jump(list[n]);
+    }
+    markSoon() {
+      if (this.view === "find") this.markTimer ||= setTimeout(() => {
+        this.markTimer = null;
+        this.mark();
+      }, 120);
+    }
+    mark() {
+      const [list, k] = this.current(), id = list[Math.max(0, k)]?.id;
+      this.shadow.querySelectorAll("[data-turn]").forEach((b) => {
+        if (b.dataset.turn === id) b.setAttribute("aria-current", "true");
+        else b.removeAttribute("aria-current");
+      });
+    }
+    // ---- export -------------------------------------------------------------
+    exporter() {
+      const { t } = this, status = h("p", { class: "note", role: "status" });
+      const run = (make) => async (e) => {
+        if (isRunning()) {
+          status.textContent = t.stillRunning;
+          return;
+        }
+        const all = [...e.currentTarget.parentNode.querySelectorAll(".btn")];
+        all.forEach((b) => {
+          b.disabled = true;
+        });
+        try {
+          const { messages: messages2, missing } = await this.talk.collect((i, n) => {
+            status.textContent = t.reading(i, n);
+          });
+          if (!messages2.length) {
+            status.textContent = t.noTurns;
+            return;
+          }
+          await make(titleOf(), messages2);
+          status.textContent = missing ? t.partial(missing) : t.exported;
+        } catch (err) {
+          console.warn("[StudioStyle] export", err);
+          status.textContent = t.exportFailed;
+        } finally {
+          all.forEach((b) => {
+            b.disabled = false;
+          });
+        }
+      };
+      const save = (name, type, text2) => {
+        const url = URL.createObjectURL(new Blob([text2], { type })), a = h("a", { href: url, download: name });
+        this.root.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1e4);
+      };
+      const file = (title, ext) => `${title.replace(/[\\/:*?"<>|\n]+/g, "-").slice(0, 80)}.${ext}`;
+      return [t.export, [h(
+        "div",
+        { class: "pb" },
+        h("p", { class: "note" }, t.exportNote),
+        h("button", { class: "btn", "data-k": "x-copy", onclick: run(async (ti, m) => navigator.clipboard.writeText(asMarkdown(ti, m, this.names))) }, icon("copy", { size: 18 }), t.copyMd),
+        h("button", { class: "btn", "data-k": "x-html", onclick: run((ti, m) => save(file(ti, "html"), "text/html", asHtml(ti, m, this.names, this.store.prefs.lang))) }, icon("down", { size: 18 }), t.saveHtml),
+        h("button", { class: "btn", "data-k": "x-md", onclick: run((ti, m) => save(file(ti, "md"), "text/markdown", asMarkdown(ti, m, this.names))) }, icon("down", { size: 18 }), t.saveMd),
+        status
+      )]];
+    }
+    // ---- saved prompts ------------------------------------------------------
+    snippets() {
+      const { t, store } = this, list = store.snippets, now = composerOf()?.value.trim();
+      return [t.snippets, [h(
+        "div",
+        { class: "pb" },
+        !list.length && h("p", { class: "note" }, t.snippetsNote),
+        ...list.map((x) => h("div", { class: "snip" }, h("button", { class: "it", "data-k": `s-${x.id}`, onclick: () => this.use(x) }, h("span", { dir: "auto" }, x.name), h("small", { class: "clamp", dir: detectDir(x.text) || "auto" }, x.text.slice(0, 140))), this.panel.ib("edit", `${t.edit}: ${x.name}`, () => this.editSnippet(x)), this.panel.ib("trash", `${t.remove}: ${x.name}`, () => {
+          const before = store.snippets;
+          store.setSnippets(before.filter((y) => y.id !== x.id));
+          this.panel.toast(t.removed(x.name), this.panel.t.undo, () => store.setSnippets(before));
+        }))),
+        h("button", { class: "btn", "data-k": "s-new", onclick: () => this.editSnippet({ name: "", text: "" }) }, icon("plus", { size: 18 }), t.newSnippet),
+        now && h("button", { class: "btn", "data-k": "s-keep", onclick: () => this.editSnippet({ name: "", text: composerOf()?.value.trim() || "" }) }, icon("bookmark", { size: 18 }), t.keepCurrent),
+        !list.length && h("button", { class: "btn", "data-k": "s-samples", onclick: () => store.setSnippets(t.samples.map(([name, text2]) => ({ name, text: text2 }))) }, icon("layers", { size: 18 }), t.addSamples)
+      )]];
+    }
+    editSnippet(x) {
+      const { t, store } = this;
+      const name = h("input", { class: "input", maxlength: 60, dir: "auto", placeholder: t.snippetName, "aria-label": t.snippetName, value: x.name, "data-k": "e-name" });
+      const text2 = h("textarea", { class: "area", dir: "auto", maxlength: 2e4, placeholder: t.snippetText, "aria-label": t.snippetText, value: x.text, "data-k": "e-text" });
+      const save = () => {
+        if (!text2.value.trim()) return text2.focus();
+        const y = { ...x, name: name.value, text: text2.value };
+        this.view = "snippets";
+        store.setSnippets(x.id ? store.snippets.map((s) => s.id === x.id ? y : s) : [...store.snippets, y]);
+      };
+      this.view = "edit";
+      this.window(x.id ? t.edit : t.newSnippet, [h("div", { class: "pb" }, name, text2, h("p", { class: "note" }, t.fieldsNote), h("div", { class: "btns" }, h("button", { class: "btn main", "data-k": "e-save", onclick: save }, t.save), h("button", { class: "btn", onclick: () => this.show("snippets") }, t.cancel)))], () => this.show("snippets"));
+    }
+    use(x) {
+      const { t } = this, fields = [...new Set([...x.text.matchAll(/\{\{\s*([^{}\n]{1,60}?)\s*\}\}/g)].map((m) => m[1]))];
+      const put = (text2) => {
+        const box = composerOf();
+        this.back = null;
+        this.close();
+        if (!box) return this.panel.toast(t.noComposer);
+        insertText(box, (box.value && !/\s$/.test(box.value.slice(0, box.selectionStart)) && box.selectionStart ? "\n" : "") + text2);
+      };
+      if (!fields.length) return put(x.text);
+      const inputs = fields.map((f) => h("textarea", { class: "area", style: { minHeight: "52px" }, dir: "auto", "aria-label": f, "data-k": `f-${f}` }));
+      const go = () => put(x.text.replace(/\{\{\s*([^{}\n]{1,60}?)\s*\}\}/g, (_, f) => inputs[fields.indexOf(f)].value));
+      this.view = "edit";
+      this.window(x.name, [h("div", { class: "pb" }, fields.map((f, i) => h("label", { style: { display: "block", marginTop: "8px" } }, f, inputs[i])), h("div", { class: "btns" }, h("button", { class: "btn main", "data-k": "f-go", onclick: go }, t.insert)))], () => this.show("snippets"));
+    }
+    // ---- command palette ----------------------------------------------------
+    commands() {
+      const { t, store, panel } = this, L = (p) => panel.l(p), has = turnsOf().length > 0, s = this.s, by = (id) => SETTINGS.find((d) => d.id === id);
+      const c = [], add = (ic, label, hint, run, kb) => c.push({ ic, label, hint, run, kb });
+      if (has) {
+        add("list", t.find, t.tools, () => this.show("find"), "Alt+Shift+O");
+        add("file", t.export, t.tools, () => this.show("export"));
+        add("prev", t.prevTurn, t.tools, () => this.turn(-1), "Alt+Shift+↑");
+        add("next", t.nextTurn, t.tools, () => this.turn(1), "Alt+Shift+↓");
+        add("top", t.toTop, t.tools, () => this.edge(false));
+        add("bottom", t.toBottom, t.tools, () => this.edge(true));
+      }
+      add("bookmark", t.snippets, t.tools, () => this.show("snippets"), "Alt+Shift+U");
+      store.snippets.forEach((x) => add("bookmark", x.name, t.snippetHint, () => this.use(x)));
+      add("sliders", panel.t.open, "", () => panel.open(), "Alt+Shift+S");
+      by("mode").options.forEach(([id, n]) => add(id === "dark" ? "moon" : "sun", L(n), L(by("mode").label), () => store.set("mode", id)));
+      SETTINGS.filter((d) => d.type === "toggle").forEach((d) => add("eye", L(d.label), s[d.id] ? t.turnOff : t.turnOn, () => store.set(d.id, !s[d.id]), d.id === "focus" ? "Alt+Shift+F" : null));
+      add("dice", panel.t.shuffle, L(by("theme").label), () => panel.shuffle());
+      PRESETS.forEach((x) => add("palette", L(x.name), panel.t.presets, () => panel.preset(x)));
+      THEMES.forEach((x) => add("drop", L(x.name), L(by("theme").label), () => store.set("theme", x.id)));
+      if (store.state.profiles.length > 1) store.state.profiles.forEach((p) => add("layers", p.name, panel.t.profiles, () => store.activate(p.id)));
+      const seen = /* @__PURE__ */ new Set();
+      document.querySelectorAll(`${SITE.nav} a[href]`).forEach((a) => {
+        const n = [...a.childNodes].map((x) => x.nodeType === 1 && x.matches(SITE.icons) ? "" : x.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (n && n.length < 60 && !seen.has(n) && a.checkVisibility()) {
+          seen.add(n);
+          add("more", store.prefs.lang === "he" ? translate(n) || n : n, "AI Studio", () => a.click());
+        }
+      });
+      CATEGORIES.forEach(([id, n, ic]) => add(ic, L(n), t.settings, () => panel.open(id)));
+      SETTINGS.filter((d) => !d.when).forEach((d) => add("sliders", L(d.label), L(CATEGORIES.find((x) => x[0] === d.cat)[1]), () => panel.open(d.cat)));
+      return c;
+    }
+    palette() {
+      if (!this.on) return;
+      if (this.root.querySelector(".pal")) return this.close();
+      this.close();
+      this.back = document.activeElement;
+      this.engine.loadFonts(["heebo", "inter"]);
+      const { t } = this, all = this.commands();
+      let list = [], at = 0;
+      const ls = h("div", { class: "ls", role: "listbox", id: "pl", "aria-label": t.palette });
+      const go = (x) => {
+        this.close();
+        x.run();
+      };
+      const pick2 = (i) => {
+        at = i;
+        [...ls.children].forEach((b, k) => {
+          b.toggleAttribute("data-on", k === i);
+          b.setAttribute("aria-selected", String(k === i));
+        });
+        ls.children[i]?.scrollIntoView({ block: "nearest" });
+        input.setAttribute("aria-activedescendant", `pl-${i}`);
+      };
+      const draw = () => {
+        const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const score = (x) => {
+          const l = x.label.toLowerCase(), full = `${l} ${(x.hint || "").toLowerCase()}`;
+          return words.every((w) => full.includes(w)) ? words[0] ? l.startsWith(words[0]) ? 0 : l.includes(words[0]) ? 1 : 2 : 0 : -1;
+        };
+        list = all.map((x) => [score(x), x]).filter(([n]) => n >= 0).sort((a, b) => a[0] - b[0]).slice(0, 60).map((x) => x[1]);
+        ls.replaceChildren(...list.length ? list.map((x, i) => h("button", { class: "it", role: "option", id: `pl-${i}`, tabindex: -1, onclick: () => go(x), onpointermove: () => {
+          if (at !== i) pick2(i);
+        } }, icon(x.ic, { size: 18, flip: x.ic === "more" || x.ic === "list" }), h("span", { dir: "auto" }, x.label), x.kb ? h("kbd", {}, x.kb) : h("small", {}, x.hint))) : [h("p", { class: "note", style: { padding: "10px" } }, t.noCommand)]);
+        if (list.length) pick2(0);
+      };
+      const input = h("input", { class: "input", role: "combobox", "aria-expanded": "true", "aria-controls": "pl", placeholder: t.paletteHint, "aria-label": t.paletteHint, "data-k": "pal", oninput: draw, onkeydown: (e) => {
+        const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (d && list.length) {
+          e.preventDefault();
+          pick2((at + d + list.length) % list.length);
+        } else if (e.key === "Enter" && list[at]) {
+          e.preventDefault();
+          go(list[at]);
+        } else if (e.key === "Tab") e.preventDefault();
+      } });
+      const pal = h("div", { class: "pal", role: "dialog", "aria-modal": "true", "aria-label": t.palette, onpointerdown: (e) => {
+        if (e.target === pal) {
+          e.preventDefault();
+          this.close();
+        }
+      } }, h("div", { class: "box" }, h("div", { class: "q" }, input), ls));
+      this.root.append(pal);
+      draw();
+      input.focus();
     }
   };
 
@@ -7463,7 +8895,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
   }
 
   // src/entry/boot.js
-  var VERSION2 = "1.0.0";
+  var VERSION2 = "2.0.0";
   var DAY = 864e5;
   async function boot({ backend, updateUrl, lastCheck, selfUpdating }) {
     if (window.top !== window || document.documentElement.dataset.ssHost) return null;
@@ -7472,10 +8904,12 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     const engine = new Engine(store);
     engine.start();
     const panel = new Panel(store, engine, { version: VERSION2, updateUrl, projectUrl: URLS.project, checkUpdate: () => checkUpdate(VERSION2) });
+    const tools = panel.tools = new Tools(store, engine, panel);
     const ready = () => {
       engine.syncMode();
       engine.scanAll();
       panel.mount();
+      tools.mount();
       if (!selfUpdating && store.prefs.updates) {
         setTimeout(async () => {
           try {
@@ -7490,7 +8924,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     };
     document.body ? ready() : document.addEventListener("DOMContentLoaded", ready, { once: true });
     addEventListener("pagehide", () => store.flush());
-    return { store, engine, panel };
+    return { store, engine, panel, tools };
   }
 
   // src/entry/userscript.js
@@ -7511,6 +8945,7 @@ code{direction:ltr;unicode-bidi:isolate;font:12.5px/1.5 Consolas,monospace;overf
     if (!app || typeof GM_registerMenuCommand !== "function") return;
     const he = app.store.prefs.lang === "he";
     GM_registerMenuCommand(he ? "פתיחת StudioStyle" : "Open StudioStyle", () => app.panel.open());
+    GM_registerMenuCommand(he ? "לוח פקודות" : "Command palette", () => app.tools.palette());
     GM_registerMenuCommand(he ? "מעבר לפרופיל הבא" : "Next profile", () => app.panel.nextProfile());
     GM_registerMenuCommand(he ? "הפעלה או כיבוי" : "Turn on or off", () => app.store.setPref("enabled", !app.store.prefs.enabled));
   });

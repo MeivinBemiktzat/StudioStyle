@@ -92,6 +92,9 @@ h4+.note{margin-bottom:10px}
 .theme span{display:block;padding:5px 2px 0;font-size:14px;line-height:1.3}
 .theme[aria-checked=true] .art{outline:2.5px solid var(--accent);outline-offset:2px}
 .theme[aria-checked=true] span{font-weight:600}
+.grow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.grow input[type=color]{width:46px;height:38px;padding:0;border:1px solid var(--border-strong);border-radius:11px;background:none;cursor:pointer}.grow input::-webkit-color-swatch-wrapper{padding:4px}.grow input::-webkit-color-swatch{border:0;border-radius:7px}
+.sd{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border-strong)}.sd[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}.grow .btn{margin-inline-start:auto}
+.stack{display:grid;gap:8px;margin-bottom:10px}.stack .btn{justify-content:flex-start}
 .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .font{padding:9px 12px;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface);text-align:start;line-height:1.35}
 .font b{display:block;font-weight:400;font-size:18px}

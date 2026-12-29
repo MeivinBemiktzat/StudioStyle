@@ -11,7 +11,7 @@ const at = (p) => new URL(`../../${p}`, import.meta.url).pathname;
 export async function launch({ edition, state = null, viewport = { width: 1440, height: 900 }, colorScheme = 'light', scale = 1 }) {
   const dir = mkdtempSync(join(tmpdir(), 'ss-'));
   const args = edition === 'extension' ? [`--disable-extensions-except=${at('dist/chrome')}`, `--load-extension=${at('dist/chrome')}`] : [];
-  const context = await pw.chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, args, viewport, colorScheme, deviceScaleFactor: scale });
+  const context = await pw.chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, args, viewport, colorScheme, deviceScaleFactor: scale, env: { ...process.env, LC_ALL: 'C.UTF-8' } }); // UTF-8 locale: otherwise Hebrew file names are lost
   let extensionId;
   if (edition === 'extension') {
     const p = await context.newPage(); await p.goto('chrome://extensions');

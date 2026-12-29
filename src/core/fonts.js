@@ -49,4 +49,4 @@ export function textStack(he, lat) {
 
 export const codeStack = (id) => (FONTS[id] ? `${q(id)}, "DM Mono", Consolas, Cousine, monospace` : null);
 
-export const fontsInUse = (s) => [s.fontHe, s.fontLat, s.fontCode].filter((id) => FONTS[id]);
+export const fontsInUse = (s) => [s.fontHe, s.fontLat, s.fontHead, s.fontCode].filter((id) => FONTS[id]);

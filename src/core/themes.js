@@ -24,6 +24,15 @@ export const THEMES = [
   T('solar', 'שמש', 'Solar', ['#fdf6e3', '#f3ebd3', '#fffbf0', '#37474d', '#1c70a8', '#ece4c9'], ['#01252f', '#011e26', '#06303b', '#d3dddc', '#52a9e2', '#0b4351']),
   T('neon', 'ניאון', 'Neon', ['#f8f8ff', '#eeeefc', '#ffffff', '#1a1838', '#6d28d9', '#e6e0ff'], ['#0d0b1c', '#090815', '#151230', '#e8e6fb', '#46e0d0', '#2a1d5e']),
   T('sky', 'תכלת', 'Tekhelet', ['#f6faff', '#e9f2fd', '#ffffff', '#12283f', '#1667c0', '#d9e9fb'], ['#0f1722', '#0b121b', '#17222f', '#dfe9f4', '#74b6ff', '#1e3a5c']),
+  T('jerusalem', 'אבן ירושלמית', 'Jerusalem stone', ['#faf6ef', '#f1eadd', '#fffdf8', '#35302a', '#8a5a2b', '#efe3cf'], ['#1b1916', '#151310', '#25221e', '#ebe5db', '#dcb27e', '#3e3427']),
+  T('wine', 'בציר', 'Vintage', ['#fcf8f9', '#f4e9ec', '#ffffff', '#311820', '#7d1d3f', '#f1dbe2'], ['#190f13', '#13090d', '#24171c', '#efe0e5', '#e58aa8', '#451f2e']),
+  T('turquoise', 'אילת', 'Eilat', ['#f3fcfb', '#e2f5f3', '#ffffff', '#0f3130', '#0b7772', '#cfeeeb'], ['#0b1b1b', '#071414', '#112626', '#d9edeb', '#43d1c6', '#134442']),
+  T('honey', 'דבש', 'Honey', ['#fffbf0', '#fbf1d6', '#fffefa', '#352a10', '#8d6200', '#f9e8b8'], ['#1b170d', '#141008', '#262014', '#f0e8d3', '#f0bf4c', '#463715']),
+  T('fog', 'ערפל', 'Fog', ['#f4f6f7', '#e9edef', '#fcfdfd', '#2a3338', '#4a6572', '#dde5e9'], ['#1a1e20', '#14171a', '#23282b', '#dde3e6', '#9fbccb', '#313d44']),
+  T('anemone', 'כלנית', 'Anemone', ['#fffafa', '#fdeeee', '#ffffff', '#341616', '#c22727', '#fce0e0'], ['#1b1010', '#140a0a', '#261717', '#f4e2e2', '#ff8b85', '#4d2020']),
+  T('iris', 'אירוס', 'Iris', ['#f8f8ff', '#ececfb', '#ffffff', '#1d1b3f', '#4b3fae', '#dfddf8'], ['#12111f', '#0d0c17', '#1b1a2c', '#e4e3f4', '#a39bf2', '#302c58']),
+  T('ember', 'גחלים', 'Embers', ['#fcf6f1', '#f5e9df', '#fffdfb', '#38251a', '#a9441a', '#f5dccb'], ['#17110d', '#110c09', '#211914', '#e9d9cb', '#e8925a', '#432a1c']),
+  T('ink', 'דיו', 'Ink', ['#f8f7f3', '#efeee8', '#fdfcf9', '#1c1c1a', '#2b2b29', '#e7e5dd'], ['#1a1a19', '#141413', '#222221', '#dedcd4', '#d8d4c6', '#33322f'], 'base'),
   T('contrast', 'ניגודיות גבוהה', 'High contrast', ['#ffffff', '#ffffff', '#ffffff', '#000000', '#0000c8', '#e8e8ff'], ['#000000', '#000000', '#0a0a0a', '#ffffff', '#ffe14d', '#2a2a00'], 'base'),
 ];
 
@@ -45,11 +54,33 @@ export const COLOR_KEYS = [
   ['codeBg', ['רקע הקוד', 'Code background']],
 ];
 
+// ---- a theme grown from one colour ----------------------------------------
+const toHsl = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
+};
+export const hsl = (h, s, l) => {
+  const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+/** Seeds for both modes. tone: how much of the colour reaches the backgrounds. */
+export function grow(color, tone = 'soft') {
+  const [h, s0] = toHsl(normalizeHex(color) || '#5046e5'), s = Math.min(s0, 0.85), k = { calm: 0.12, soft: 0.4, vivid: 0.85 }[tone] ?? 0.4, q = s * k;
+  const light = [hsl(h, q, 0.982), hsl(h, q, 0.95), hsl(h, q, 0.997), hsl(h, Math.min(s, 0.35), 0.13), normalizeHex(color) || '#5046e5', hsl(h, Math.min(1, q * 1.5), 0.92)];
+  const dark = [hsl(h, q * 0.5, 0.09), hsl(h, q * 0.5, 0.065), hsl(h, q * 0.45, 0.125), hsl(h, Math.min(s, 0.2), 0.91), hsl(h, Math.max(s * 0.8, s0 ? 0.3 : 0), 0.72), hsl(h, q * 0.75, 0.22)];
+  light[4] = readable(light[4], [light[0], light[2]], 4.5);
+  return { light, dark };
+}
+
+/** Palette of a whole settings object. */
+export const paletteFor = (s, mode) => palette(s.theme === 'none' ? 'studio' : s.theme, mode, s.colors?.[mode], s.theme === 'own' ? grow(s.seed, s.seedTone) : null);
+
 /** Full palette for one mode. Overrides win verbatim, except that a colour they depend on is re-derived. */
-export function palette(themeId, mode, overrides = {}) {
+export function palette(themeId, mode, overrides = {}, seeds = null) {
   const o = {};
   for (const [k] of COLOR_KEYS) { const v = normalizeHex(overrides[k]); if (v) o[k] = v; }
-  const [bg0, side0, surf0, text0, accent0, user0] = themeById(themeId)[mode];
+  const [bg0, side0, surf0, text0, accent0, user0] = (seeds || themeById(themeId))[mode];
   const hc = themeId === 'contrast';
   const bg = o.bg || bg0, sidebar = o.sidebar || side0, surface = o.surface || surf0;
   const text = o.text || readable(text0, [bg, surface, sidebar], 7);

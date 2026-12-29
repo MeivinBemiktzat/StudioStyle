@@ -26,7 +26,27 @@ export function normalizeState(raw) {
   });
   if (!profiles.length) profiles = [{ id: 'main', name: prefs.lang === 'en' ? 'My design' : 'העיצוב שלי', s: {} }];
   const active = profiles.some((p) => p.id === raw?.active) ? raw.active : profiles[0].id;
-  return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles };
+  return { v: VERSION, rev: raw?.rev || 0, prefs, active, profiles, snippets: cleanSnippets(raw?.snippets) };
+}
+
+/** Saved prompts belong to the user, not to a design, so all profiles share them. */
+export const cleanSnippets = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x.text === 'string' && x.text.trim()).slice(0, 300)
+  .map((x) => ({ id: typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) ? x.id : uid(), name: cleanName(x.name, x.text.trim().split('\n')[0].slice(0, 40)), text: x.text.slice(0, 20000) }));
+
+const CODE = 'SS1-';
+/** A design as one line of text, for pasting in a chat or on another computer. Custom CSS is never included. */
+export function toCode({ name, s }) {
+  const { customCss, ...rest } = s;
+  return CODE + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([name, rest])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function fromCode(text) {
+  try {
+    const c = text.trim();
+    if (!c.startsWith(CODE)) throw 0;
+    const [name, s] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.slice(CODE.length).replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0))));
+    const clean = sanitizeSettings(s); delete clean.customCss;
+    return { name: cleanName(name, 'StudioStyle'), s: clean };
+  } catch { throw new Error('format'); }
 }
 
 /** Parse an exported file. Throws Error('format') or Error('newer'). */
@@ -37,10 +57,10 @@ export function parseImport(text) {
   if (d.version > VERSION) throw new Error('newer');
   const profiles = d.profiles.filter((p) => p && typeof p === 'object').slice(0, 100).map((p) => ({ name: cleanName(p.name, 'StudioStyle'), s: sanitizeSettings(p.s) }));
   if (!profiles.length) throw new Error('format');
-  return { profiles, hasCss: profiles.some((p) => p.s.customCss) };
+  return { profiles, snippets: cleanSnippets(d.snippets), hasCss: profiles.some((p) => p.s.customCss) };
 }
 
-export const serialize = (profiles) => JSON.stringify({ format: FORMAT, version: VERSION, profiles: profiles.map(({ name, s }) => ({ name, s })) }, null, 2);
+export const serialize = (profiles, snippets = []) => JSON.stringify({ format: FORMAT, version: VERSION, profiles: profiles.map(({ name, s }) => ({ name, s })), ...(snippets.length ? { snippets: snippets.map(({ name, text }) => ({ name, text })) } : {}) }, null, 2);
 
 /**
  * backend: { get(): Promise<any>, set(value): Promise<void>, onChange(cb): void }
@@ -106,6 +126,9 @@ export class Store {
     this.touch('undo');
     return true;
   }
+
+  get snippets() { return this.state.snippets; }
+  setSnippets(list) { this.state.snippets = cleanSnippets(list); this.touch('snippets'); }
 
   setPref(k, v) { this.state.prefs[k] = v; this.touch('pref'); }
 
