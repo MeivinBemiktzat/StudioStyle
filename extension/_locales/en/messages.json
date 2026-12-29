@@ -1,0 +1,5 @@
+{
+  "name": { "message": "StudioStyle – custom design for Google AI Studio" },
+  "short": { "message": "StudioStyle" },
+  "description": { "message": "Themes, layout control and first-class Hebrew and right-to-left support for Google AI Studio." }
+}

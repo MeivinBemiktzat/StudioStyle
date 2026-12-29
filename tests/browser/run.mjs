@@ -1,0 +1,305 @@
+// End-to-end checks, run against the built extension and the built userscript.
+//   node tests/browser/run.mjs [extension|userscript|popup|live]
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { installFixture, URL_ } from './fixture.mjs';
+import { launch } from './launch.mjs';
+
+const HE = { siteDir: 'rtl', siteLang: 'he' };
+const state = (s = {}, prefs = {}, more = []) => ({ prefs: { welcomed: true, updates: false, ...prefs }, active: 'a', profiles: [{ id: 'a', name: 'ראשון', s }, ...more] });
+let failed = 0, passed = 0;
+
+function suite(edition) {
+  const tests = [];
+  const test = (name, opts, fn) => tests.push([name, opts, fn]);
+  const run = async () => {
+    const one = async ([name, { s, prefs, more, first, theme, viewport, colorScheme }, fn]) => {
+      const c = await launch({ edition, state: first ? null : state(s, prefs, more), viewport, colorScheme });
+      const errors = [];
+      try {
+        await installFixture(c.context, { theme });
+        const page = await c.context.newPage(); page.setDefaultTimeout(6000);
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+        await page.goto(URL_);
+        await page.waitForFunction(() => document.querySelector('studio-style')?.shadowRoot || document.documentElement.dataset.studiostyle, null, { timeout: 8000 });
+        await page.waitForTimeout(300);
+        await fn(helpers(page), page, c);
+        assert.deepEqual(errors, [], 'page errors');
+        passed++; console.log(`  ok    ${edition}: ${name}`);
+      } catch (e) { failed++; console.log(`  FAIL  ${edition}: ${name}\n        ${String(e.message).slice(0, 700).replaceAll('\n', '\n        ')}`); } finally { await c.close(); }
+    };
+    const queue = tests.filter(([n]) => n.includes(process.argv[3] || ''));
+    await Promise.all([1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+  };
+  return { test, run };
+}
+
+const helpers = (page) => {
+  const ui = (sel) => page.locator(`studio-style ${sel}`);
+  return {
+    ui,
+    k: (key) => ui(`[data-k="${key}"]`),
+    css: (sel, prop) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop),
+    text: (sel) => page.locator(sel).first().evaluate((e) => e.textContent.trim()),
+    box: (sel) => page.locator(sel).first().boundingBox(),
+    /** Where the first line of text really sits, in pixels: catches alignment that computed styles hide. */
+    ink: (sel) => page.locator(sel).first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const all = [...r.getClientRects()], b = e.getBoundingClientRect(), line = all.filter((x) => Math.abs(x.top - all[0].top) < 12); return { left: Math.round(Math.min(...line.map((x) => x.left)) - b.left), right: Math.round(b.right - Math.max(...line.map((x) => x.right))) }; }),
+    open: async (cat) => { await page.keyboard.press('Alt+Shift+KeyS'); await ui('.panel').waitFor(); if (cat) await ui(`[data-k="cat-${cat}"]`).click(); },
+    saved: () => page.waitForTimeout(450),
+    noOverflow: () => page.evaluate(() => { const r = document.querySelector('studio-style').shadowRoot, p = r.querySelector('.panel'), b = p.getBoundingClientRect(); const bad = [...p.querySelectorAll('main *, header *, footer *, .bar *')].filter((e) => { const x = e.getBoundingClientRect(); return x.width && (x.left < b.left - 1 || x.right > b.right + 1); }).map((e) => `${e.localName}.${e.className} ${e.textContent.slice(0, 30)}`); return { page: document.documentElement.scrollWidth <= innerWidth, main: r.querySelector('main').scrollWidth <= r.querySelector('main').clientWidth + 1, inView: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1, bad: bad.slice(0, 4) }; }),
+  };
+};
+const CATS = ['themes', 'colors', 'type', 'shape', 'messages', 'composer', 'code', 'layout', 'hide', 'hebrew', 'background', 'profiles', 'advanced'];
+const good = { page: true, main: true, inView: true, bad: [] };
+
+function common(edition) {
+  const { test, run } = suite(edition);
+
+  test('first visit: Hebrew welcome, one click turns the whole site Hebrew and RTL', { first: true }, async (u, page) => {
+    assert.equal(await u.ui('.root').getAttribute('dir'), 'rtl');
+    await u.ui('.modal').waitFor();
+    assert.match(await u.ui('.modal h3').textContent(), /ברוכים הבאים/);
+    await u.ui('.modal .choice').first().click();
+    await page.waitForTimeout(300);
+    assert.equal(await u.css('.makersuite-layout', 'direction'), 'rtl');
+    assert.equal(await u.text('#run'), 'הרצה');
+    await u.saved(); await page.reload(); await page.waitForTimeout(700);
+    assert.equal(await u.ui('.modal').count(), 0);
+    assert.equal(await u.text('#run'), 'הרצה');
+  });
+
+  test('messages: every paragraph gets its own direction, in the untouched English layout too', {}, async (u) => {
+    for (const [id, dir] of [['u1', 'rtl'], ['m1', 'rtl'], ['m2', 'rtl'], ['m4', 'rtl'], ['m3', 'ltr'], ['m5', 'ltr'], ['u2', 'ltr']]) assert.equal(await u.css(`#${id}`, 'direction'), dir, id);
+    const he = await u.ink('#m1'), en = await u.ink('#m3');
+    assert.ok(he.right <= 2 && he.left > 40, `Hebrew text sits at the right: ${JSON.stringify(he)}`);
+    assert.ok(en.left <= 2 && en.right > 40, `English text sits at the left: ${JSON.stringify(en)}`);
+    assert.equal(await u.css('.makersuite-layout', 'direction'), 'ltr');
+  });
+
+  test('code stays left to right inside Hebrew messages, even with Hebrew comments', { s: HE }, async (u) => {
+    assert.equal(await u.css('ms-code-block pre', 'direction'), 'ltr');
+    assert.equal(await u.css('ms-code-block code', 'direction'), 'ltr');
+    assert.ok((await u.ink('ms-code-block code')).left < 30);
+    assert.equal(await u.css('.inline-code', 'direction'), 'ltr');
+  });
+
+  test('Hebrew layout: bars, menus, order, icons and labels follow Hebrew', { s: HE }, async (u, page) => {
+    const nav = await u.box('ms-navbar-v2'), chat = await u.box('.chunk-editor-main'), rs = await u.box('ms-right-side-panel');
+    assert.ok(rs.x < chat.x && chat.x < nav.x, 'run settings left, navigation right');
+    const icon = await u.box('ms-nav-items-v2 li:nth-child(1) .ms-button-icon-symbol'), label = await u.box('ms-nav-items-v2 li:nth-child(1) .nav-item-main-text');
+    assert.ok(icon.x >= label.x + label.width - 1, 'icon to the right of its label');
+    assert.equal(await u.text('ms-nav-items-v2 li:nth-child(1) .nav-item-main-text'), 'בית');
+    assert.equal(await page.locator('textarea').getAttribute('placeholder'), 'אפשר להתחיל לכתוב כדי לראות מה המודלים יודעים לעשות');
+    assert.equal(await u.css('textarea', 'direction'), 'rtl');
+    assert.notEqual(await u.css('.navbar-toggle-button .ms-button-icon-symbol', 'transform'), 'none', 'panel arrow is mirrored');
+    assert.equal(await u.css('ms-nav-items-v2 li:nth-child(1) .ms-button-icon-symbol', 'transform'), 'none', 'home icon is not');
+    await page.evaluate(() => { document.getElementById('menu').style.display = 'block'; });
+    assert.equal(await u.css('.mat-mdc-menu-panel', 'direction'), 'rtl');
+    assert.equal(await u.text('.mat-mdc-menu-item-text'), 'מחיקה');
+    const tk = await page.locator('.token-container').evaluate((e) => { const at = (i) => { const r = document.createRange(); r.setStart(e.firstChild, i); r.setEnd(e.firstChild, i + 1); return r.getBoundingClientRect().left; }; return at(0) < at(6); });
+    assert.ok(tk, '"1,204 tokens" keeps its order');
+    assert.equal(await u.text('#u2'), 'Please say hello in Hebrew.', 'conversation content is never translated');
+  });
+
+  test('typing: the box follows the language as you type', { s: { siteDir: 'site' } }, async (u, page) => {
+    const t = page.locator('textarea');
+    await t.fill('שלום, אפשר הסבר על React?'); assert.equal(await u.css('textarea', 'direction'), 'rtl');
+    await t.fill('Explain React'); assert.equal(await u.css('textarea', 'direction'), 'ltr');
+    await t.fill('React זה טוב?'); assert.equal(await u.css('textarea', 'direction'), 'rtl');
+    assert.equal(await t.inputValue(), 'React זה טוב?');
+  });
+
+  test('streamed answers turn right to left while they arrive', {}, async (u, page) => {
+    await page.evaluate(async () => {
+      const src = document.querySelector('#m3').closest('ms-chat-turn'), t = src.cloneNode(true);
+      t.querySelectorAll('ms-code-block').forEach((e) => e.remove());
+      const p = t.querySelector('#m3') || t.querySelector('p'); t.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+      p.id = 'live'; p.textContent = 'TypeScript'; p.removeAttribute('dir');
+      document.querySelector('.chat-session-content').append(t); window.scopeAll(t);
+      for (const w of ' היא שפה שמוסיפה טיפוסים ל-JavaScript, ולכן קל יותר לתחזק קוד גדול.'.split(' ')) { p.firstChild.data += w + ' '; await new Promise((r) => setTimeout(r, 15)); }
+    });
+    await page.waitForTimeout(250);
+    assert.equal(await u.css('#live', 'direction'), 'rtl');
+  });
+
+  test('settings window in Hebrew: direction, alignment, tidy at every category', { s: HE }, async (u, page) => {
+    await u.open();
+    assert.equal(await u.ui('.panel').evaluate((e) => getComputedStyle(e).direction), 'rtl');
+    const p = await u.ui('.panel').boundingBox(), nav = await u.ui('nav').boundingBox();
+    assert.ok(nav.x > p.x + p.width / 2, 'categories on the right');
+    assert.ok(p.x < 100, 'window opens on the left');
+    for (const c of CATS) {
+      await u.k(`cat-${c}`).click();
+      assert.deepEqual(await u.noOverflow(), good, c);
+      const left = await u.ui('main').evaluate((m) => [...m.querySelectorAll('h3,h4,p.note,.lbl,button,option,small')].filter((e) => !e.closest('.ltr,.ltr *,.fonts,kbd,code') && e.checkVisibility() && /[A-Za-z]{3}/.test(e.textContent) && !/[א-ת]/.test(e.textContent)).map((e) => e.textContent.trim()));
+      assert.deepEqual(left.filter((x) => !/^(StudioStyle|Google|JetBrains|Fira|One|GitHub|Dracula|Monokai|Nord|CSS|Heebo|Inter)/.test(x)), [], `untranslated text in ${c}`);
+    }
+  });
+
+  test('switching to English flips the window to a natural left-to-right layout, and back', { s: HE }, async (u, page) => {
+    await u.open('type');
+    await u.k('lang-en').click();
+    assert.equal(await u.ui('.root').getAttribute('dir'), 'ltr');
+    await page.waitForTimeout(300);
+    const p = await u.ui('.panel').boundingBox(), nav = await u.ui('nav').boundingBox();
+    assert.ok(nav.x < p.x + 20, 'categories on the left'); assert.ok(p.x > 600, 'window on the right');
+    for (const c of CATS) { await u.k(`cat-${c}`).click(); assert.deepEqual(await u.noOverflow(), good, c); assert.doesNotMatch(await u.ui('main h3').first().textContent(), /[א-ת]/); }
+    await u.k('lang-he').click();
+    assert.equal(await u.ui('.root').getAttribute('dir'), 'rtl');
+  });
+
+  test('themes and presets change the page at once, survive a reload and can be undone', {}, async (u, page) => {
+    const bg = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--color-v3-surface').trim());
+    const before = await bg();
+    await u.open('themes'); await u.k('preset-reading').click();
+    const reading = await bg(); assert.notEqual(reading, before);
+    await u.k('undo').click(); assert.equal(await bg(), before);
+    await u.k('theme-parchment').click(); const parch = await bg(); assert.equal(parch, reading);
+    await u.saved(); await page.reload(); await page.waitForTimeout(700);
+    assert.equal(await bg(), parch);
+  });
+
+  test('sliders, colors and fonts: live and saved', {}, async (u, page) => {
+    await u.open('messages');
+    const id = await u.ui('main input[type=number]').evaluateAll((l) => l.map((e) => e.dataset.k));
+    assert.ok(id.length > 0);
+    await u.k('cat-type').click(); await u.k('msgSize-n').fill('21'); await page.waitForTimeout(100);
+    assert.equal(await u.css('#m1', 'font-size'), '21px');
+    await u.k('cat-colors').click(); await u.k('hex-text').fill('#123456'); await page.waitForTimeout(100);
+    assert.equal(await u.css('#m1', 'color'), 'rgb(18, 52, 86)');
+    await u.k('cat-type').click(); await u.k('fontHe-rubik').click(); await page.waitForTimeout(100);
+    assert.match(await u.css('#m1', 'font-family'), /Rubik/);
+    await u.saved(); await page.reload(); await page.waitForTimeout(700);
+    assert.equal(await u.css('#m1', 'font-size'), '21px'); assert.match(await u.css('#m1', 'font-family'), /Rubik/);
+  });
+
+  test('forced dark mode on a light page; releasing it gives the site its own mode back', {}, async (u, page) => {
+    const cls = () => page.evaluate(() => document.body.className);
+    await u.open('themes'); await u.k('mode-dark').click(); await page.waitForTimeout(150);
+    assert.match(await cls(), /dark-theme/); assert.equal(await page.evaluate(() => document.documentElement.dataset.ssMode), 'dark');
+    await u.k('mode-site').click(); await page.waitForTimeout(150);
+    assert.match(await cls(), /light-theme/);
+  });
+
+  for (const theme of ['light', 'dark']) test(`Hebrew text is readable in ${theme} mode`, { s: HE, theme }, async (u, page) => {
+    await u.open('type'); await page.waitForTimeout(250);
+    const bad = await page.evaluate(() => {
+      const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgb = (c) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const up = (e) => e.parentElement || e.getRootNode().host;
+      const back = (e) => { const st = []; for (let x = e; x; x = up(x)) { const c = rgb(getComputedStyle(x).backgroundColor); if (c[3] > 0) { st.push(c); if (c[3] > 0.99) break; } } let o = [255, 255, 255]; for (const c of st.reverse()) o = o.map((v, i) => v * (1 - c[3]) + c[i] * c[3]); return o; };
+      const out = [], sh = document.querySelector('studio-style').shadowRoot;
+      for (const root of [document.querySelector('ms-app'), sh.querySelector('.panel')]) for (const e of root.querySelectorAll('*')) {
+        if (e.closest('pre,.pv,[disabled],.fonts') || !e.checkVisibility({ opacityProperty: true }) || ![...e.childNodes].some((n) => n.nodeType === 3 && /[א-תA-Za-z]/.test(n.data))) continue;
+        const f = rgb(getComputedStyle(e).color).slice(0, 3), b = back(e), [a, z] = [lum(f), lum(b)].sort((x, y) => y - x), r = (a + 0.05) / (z + 0.05);
+        if (r < 4.5) out.push(`${e.localName}.${e.className} "${e.textContent.trim().slice(0, 25)}" ${r.toFixed(2)}`);
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+  });
+
+  test('hiding parts, picking one by hand, and bringing it back', { s: HE }, async (u, page) => {
+    await u.open('hide');
+    await u.k('hide-tokens').click(); assert.equal(await page.locator('.token-container').isVisible(), false);
+    await u.k('hide-tokens').click(); assert.equal(await page.locator('.token-container').isVisible(), true);
+    await u.ui('main .btn.main').click();
+    await page.locator('ms-stt-button').hover(); await page.locator('ms-stt-button').click({ force: true }); await page.waitForTimeout(200);
+    assert.equal(await page.locator('ms-stt-button button').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.runs), 0);
+    await u.ui('main .line code + .btn').click();
+    assert.equal(await page.locator('ms-stt-button button').isVisible(), true);
+  });
+
+  test('profiles: create, switch by shortcut, export, import', { s: { theme: 'olive' }, more: [{ id: 'b', name: 'שני', s: { msgSize: 22 } }] }, async (u, page) => {
+    await page.keyboard.press('Alt+Shift+KeyP'); await page.waitForTimeout(100);
+    assert.equal(await u.css('#m1', 'font-size'), '22px'); assert.match(await u.ui('.toast').textContent(), /שני/);
+    await u.open('profiles');
+    await u.ui('main .btn.main').first().click(); await u.ui('.modal input').fill('עיצוב לעבודה'); await u.ui('.modal .btn.main').click();
+    assert.equal(await u.ui('.prof').count(), 3);
+    const [dl] = await Promise.all([page.waitForEvent('download'), u.ui('main .btns').last().locator('button').last().click()]);
+    const file = await dl.path(), data = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(data.format, 'studiostyle'); assert.deepEqual(data.profiles.map((p) => p.name), ['ראשון', 'שני', 'עיצוב לעבודה']);
+    await u.ui('input[type=file]').setInputFiles(file); await page.waitForTimeout(200);
+    assert.equal(await u.ui('.prof').count(), 6);
+    await u.ui('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await page.waitForTimeout(150);
+    assert.match(await u.ui('.toast').textContent(), /אינו קובץ עיצוב תקין/); assert.equal(await u.ui('.prof').count(), 6);
+    await u.saved(); await page.reload(); await page.waitForTimeout(700); await u.open('profiles'); assert.equal(await u.ui('.prof').count(), 6);
+  });
+
+  test('the site itself keeps working, and turning StudioStyle off restores it exactly', { s: { ...HE, theme: 'forest', msgStyle: 'cards', hide: ['tokens'] } }, async (u, page) => {
+    await page.locator('#run').click(); assert.equal(await page.evaluate(() => window.runs), 1);
+    await u.open('advanced'); await u.k('pref-enabled').click(); await page.waitForTimeout(200);
+    const off = await page.evaluate(() => ({ marks: document.querySelectorAll('[data-ss-dir],[data-ss-flip]').length, style: !!document.getElementById('studiostyle-css'), root: document.documentElement.dataset.studiostyle, mode: document.documentElement.dataset.ssMode, run: document.getElementById('run').textContent, ph: document.querySelector('textarea').placeholder, dir: getComputedStyle(document.querySelector('.makersuite-layout')).direction, tk: document.querySelector('.token-container').checkVisibility() }));
+    assert.deepEqual(off, { marks: 0, style: false, root: undefined, mode: undefined, run: 'Run', ph: 'Start typing a prompt to see what our models can do', dir: 'ltr', tk: true });
+    await u.k('pref-enabled').click(); await page.waitForTimeout(200);
+    assert.equal(await u.text('#run'), 'הרצה');
+  });
+
+  test('keyboard: search, Escape, focus mode, no keys leaking to the site', { s: HE }, async (u, page) => {
+    await page.evaluate(() => { window.keys = 0; document.addEventListener('keydown', (e) => { if (!e.altKey) window.keys++; }); });
+    await u.open(); await u.k('search').click(); await page.keyboard.type('כיוון');
+    assert.ok(await u.ui('main .row').count() >= 2);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => window.keys), 0);
+    assert.equal(await u.ui('.panel').count(), 0);
+    await page.keyboard.press('Alt+Shift+KeyF'); await page.waitForTimeout(400);
+    assert.equal(await page.locator('ms-navbar-v2').evaluate((e) => e.checkVisibility() && e.getBoundingClientRect().width > 5), false);
+    await page.keyboard.press('Alt+Shift+KeyF'); await page.waitForTimeout(400);
+    assert.equal(await page.locator('ms-navbar-v2').isVisible(), true);
+  });
+
+  test('survives the app rebuilding its head and body classes', { s: { theme: 'ocean' } }, async (u, page) => {
+    await page.evaluate(() => { document.getElementById('studiostyle-css').remove(); document.documentElement.removeAttribute('data-studiostyle'); document.querySelector('studio-style').remove(); const s = document.createElement('style'); s.textContent = '.x{}'; document.head.append(s); document.body.className = 'dark-theme'; });
+    await page.waitForTimeout(250);
+    assert.deepEqual(await page.evaluate(() => [!!document.getElementById('studiostyle-css'), document.documentElement.dataset.studiostyle, document.documentElement.dataset.ssMode, !!document.querySelector('studio-style')]), [true, 'on', 'dark', true]);
+  });
+
+  for (const [w, h] of [[390, 844], [820, 1180], [1280, 720], [1920, 1080]]) test(`fits a ${w}×${h} screen in both languages`, { s: HE, viewport: { width: w, height: h } }, async (u, page) => {
+    await u.open();
+    for (const l of ['he', 'en']) { await u.k(`lang-${l}`).click(); await page.waitForTimeout(250); for (const c of CATS) { await u.k(`cat-${c}`).evaluate((b) => b.click()); assert.deepEqual(await u.noOverflow(), good, `${l} ${c}`); } }
+  });
+  return run;
+}
+
+async function popup() {
+  const c = await launch({ edition: 'extension', state: state(HE) });
+  try {
+    await installFixture(c.context);
+    const site = await c.context.newPage(); await site.goto(URL_); await site.waitForTimeout(600);
+    const p = await c.context.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.setViewportSize({ width: 340, height: 560 }); await p.goto(`chrome-extension://${c.extensionId}/popup.html`); await p.waitForTimeout(400);
+    assert.equal(await p.locator('.root').getAttribute('dir'), 'rtl');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await p.screenshot({ path: new URL('./out/popup.png', import.meta.url).pathname });
+    await p.locator('[data-k="t-forest"]').click(); await p.waitForTimeout(500);
+    const a = await site.evaluate(() => document.getElementById('studiostyle-css').textContent.length && getComputedStyle(document.body).getPropertyValue('--color-v3-surface'));
+    await p.locator('[data-k="t-rose"]').click().catch(() => p.locator('[data-k^="t-"]').nth(3).click()); await p.waitForTimeout(500);
+    assert.notEqual(await site.evaluate(() => getComputedStyle(document.body).getPropertyValue('--color-v3-surface')), a, 'popup changes reach the open tab');
+    assert.deepEqual(errs, []);
+    passed++; console.log('  ok    extension: popup in Hebrew, changes reach the open tab');
+  } catch (e) { failed++; console.log('  FAIL  popup', e.message.slice(0, 500)); } finally { await c.close(); }
+}
+
+/** The real, public welcome page: the only AI Studio page that needs no account. */
+async function live(edition) {
+  const c = await launch({ edition, state: state({ theme: 'forest', ...HE }) });
+  try {
+    const p = await c.context.newPage(); const errs = []; p.on('pageerror', (e) => /studiostyle/i.test(e.stack || '') && errs.push(e.message));
+    await p.goto('https://aistudio.google.com/welcome', { waitUntil: 'domcontentloaded', timeout: 40000 }); await p.waitForTimeout(3000);
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.studiostyle), 'on');
+    await p.keyboard.press('Alt+Shift+KeyS'); await p.locator('studio-style .panel').waitFor({ timeout: 5000 });
+    assert.equal(await p.locator('studio-style .root').evaluate((e) => getComputedStyle(e).direction), 'rtl');
+    await p.waitForTimeout(500); await p.screenshot({ path: new URL(`./out/live-${edition}.png`, import.meta.url).pathname });
+    assert.deepEqual(errs, []);
+    passed++; console.log(`  ok    ${edition}: real aistudio.google.com/welcome (${new URL(p.url()).pathname})`);
+  } catch (e) { failed++; console.log(`  FAIL  ${edition}: live`, e.message.slice(0, 500)); } finally { await c.close(); }
+}
+
+const what = process.argv[2];
+const jobs = { extension: common('extension'), userscript: common('userscript'), popup, live: async () => { await live('extension'); await live('userscript'); } };
+for (const k of what ? [what] : Object.keys(jobs)) await jobs[k]();
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

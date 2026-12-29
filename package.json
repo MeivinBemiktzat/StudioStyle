@@ -1,0 +1,15 @@
+{
+  "name": "studiostyle",
+  "version": "1.0.0",
+  "description": "Themes, layout control and first-class Hebrew/RTL for Google AI Studio",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:browser": "node tests/browser/run.mjs",
+    "check:upstream": "node scripts/check-upstream.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
